@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+{{#if_eq database "sqlite"}}
+# SQLite
+*.db
+*.sqlite
+*.sqlite3
+{{/if_eq}}
+{{#if_eq database "postgresql"}}
+# Prisma
+prisma/*.db
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+# Prisma
+prisma/*.db
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+# Prisma
+prisma/*.db
+{{/if_eq}}

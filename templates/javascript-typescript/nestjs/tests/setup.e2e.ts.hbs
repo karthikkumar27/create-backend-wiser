@@ -1,0 +1,12 @@
+{{#if hasJwt}}
+import { TEST_JWT_SECRET } from "./helpers/auth.helper";
+
+{{/if}}
+process.env.NODE_ENV = "test";
+process.env.PORT = process.env.PORT ?? "3000";
+{{#if hasJwt}}
+process.env.JWT_SECRET = TEST_JWT_SECRET;
+{{/if}}
+{{#if usePrisma}}
+process.env.DATABASE_URL = "{{dbConnectionString}}";
+{{/if}}

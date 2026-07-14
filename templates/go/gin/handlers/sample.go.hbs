@@ -1,0 +1,470 @@
+package handlers
+
+import (
+	"net/http"
+{{#if_eq databaseType "sql"}}
+	"strconv"
+{{/if_eq}}
+
+	"github.com/gin-gonic/gin"
+{{#if hasLogging}}
+	"go.uber.org/zap"
+{{/if}}
+
+{{#if_eq databaseType "sql"}}
+	"gorm.io/gorm"
+
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/models"
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/models"
+{{/if_eq}}
+{{#if_eq database "redis"}}
+	"encoding/json"
+
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/models"
+{{/if_eq}}
+{{/if_eq}}
+)
+
+// SampleHandler holds dependencies for sample handlers.
+type SampleHandler struct {
+{{#if_eq databaseType "sql"}}
+	DB *gorm.DB
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+	Collection *mongo.Collection
+{{/if_eq}}
+{{#if_eq database "redis"}}
+	Redis *redis.Client
+{{/if_eq}}
+{{/if_eq}}
+{{#if hasLogging}}
+	Logger *zap.SugaredLogger
+{{/if}}
+}
+
+{{#if_eq databaseType "sql"}}
+// ListSamples returns all samples.
+// @Summary      List samples
+// @Description  Retrieve all samples with pagination
+// @Tags         Samples
+// @Produce      json
+// @Param        offset  query  int  false  "Offset"  default(0)
+// @Param        limit   query  int  false  "Limit"   default(100)
+// @Success      200  {array}  models.Sample
+// @Router       /api/v1/samples [get]
+func (h *SampleHandler) ListSamples(c *gin.Context) {
+	var samples []models.Sample
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+
+	if err := h.DB.Offset(offset).Limit(limit).Find(&samples).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve samples"})
+		return
+	}
+	c.JSON(http.StatusOK, samples)
+}
+
+// GetSample returns a single sample by ID.
+// @Summary      Get sample
+// @Description  Retrieve a sample by its ID
+// @Tags         Samples
+// @Produce      json
+// @Param        id  path  int  true  "Sample ID"
+// @Success      200  {object}  models.Sample
+// @Failure      404  {object}  map[string]string
+// @Router       /api/v1/samples/{id} [get]
+func (h *SampleHandler) GetSample(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	var sample models.Sample
+	if err := h.DB.First(&sample, id).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve sample"})
+		return
+	}
+	c.JSON(http.StatusOK, sample)
+}
+
+// CreateSample creates a new sample.
+// @Summary      Create sample
+// @Description  Create a new sample resource
+// @Tags         Samples
+// @Accept       json
+// @Produce      json
+// @Param        body  body  models.CreateSampleInput  true  "Sample data"
+// @Success      201  {object}  models.Sample
+// @Failure      400  {object}  map[string]string
+// @Router       /api/v1/samples [post]
+func (h *SampleHandler) CreateSample(c *gin.Context) {
+	var input models.CreateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+{{#if hasLogging}}
+	h.Logger.Infof("Creating sample: %s", input.Name)
+{{/if}}
+
+	sample := models.Sample{
+		Name:        input.Name,
+		Description: input.Description,
+		IsActive:    true,
+	}
+
+	if err := h.DB.Create(&sample).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create sample"})
+		return
+	}
+	c.JSON(http.StatusCreated, sample)
+}
+
+// UpdateSample updates an existing sample.
+// @Summary      Update sample
+// @Description  Update an existing sample by ID
+// @Tags         Samples
+// @Accept       json
+// @Produce      json
+// @Param        id    path  int                       true  "Sample ID"
+// @Param        body  body  models.UpdateSampleInput  true  "Updated fields"
+// @Success      200  {object}  models.Sample
+// @Failure      404  {object}  map[string]string
+// @Router       /api/v1/samples/{id} [put]
+func (h *SampleHandler) UpdateSample(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	var sample models.Sample
+	if err := h.DB.First(&sample, id).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve sample"})
+		return
+	}
+
+	var input models.UpdateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.DB.Model(&sample).Updates(input).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update sample"})
+		return
+	}
+	c.JSON(http.StatusOK, sample)
+}
+
+// DeleteSample deletes a sample by ID.
+// @Summary      Delete sample
+// @Description  Delete a sample by its ID
+// @Tags         Samples
+// @Produce      json
+// @Param        id  path  int  true  "Sample ID"
+// @Success      204
+// @Failure      404  {object}  map[string]string
+// @Router       /api/v1/samples/{id} [delete]
+func (h *SampleHandler) DeleteSample(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	result := h.DB.Delete(&models.Sample{}, id)
+	if result.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete sample"})
+		return
+	}
+	if result.RowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+// ListSamples returns all samples.
+func (h *SampleHandler) ListSamples(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	cursor, err := h.Collection.Find(ctx, bson.M{}, options.Find())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve samples"})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var samples []models.Sample
+	if err := cursor.All(ctx, &samples); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to decode samples"})
+		return
+	}
+
+	if samples == nil {
+		samples = []models.Sample{}
+	}
+	c.JSON(http.StatusOK, samples)
+}
+
+// GetSample returns a single sample by ID.
+func (h *SampleHandler) GetSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id, err := primitive.ObjectIDFromHex(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	var sample models.Sample
+	if err := h.Collection.FindOne(ctx, bson.M{"_id": id}).Decode(&sample); err != nil {
+		if err == mongo.ErrNoDocuments {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve sample"})
+		return
+	}
+	c.JSON(http.StatusOK, sample)
+}
+
+// CreateSample creates a new sample.
+func (h *SampleHandler) CreateSample(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	var input models.CreateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+{{#if hasLogging}}
+	h.Logger.Infof("Creating sample: %s", input.Name)
+{{/if}}
+
+	sample := models.Sample{
+		ID:          primitive.NewObjectID(),
+		Name:        input.Name,
+		Description: input.Description,
+		IsActive:    true,
+	}
+
+	_, err := h.Collection.InsertOne(ctx, sample)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create sample"})
+		return
+	}
+	c.JSON(http.StatusCreated, sample)
+}
+
+// UpdateSample updates an existing sample.
+func (h *SampleHandler) UpdateSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id, err := primitive.ObjectIDFromHex(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	var input models.UpdateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	update := bson.M{"$set": input}
+	result, err := h.Collection.UpdateByID(ctx, id, update)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update sample"})
+		return
+	}
+	if result.MatchedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	}
+
+	var sample models.Sample
+	h.Collection.FindOne(ctx, bson.M{"_id": id}).Decode(&sample)
+	c.JSON(http.StatusOK, sample)
+}
+
+// DeleteSample deletes a sample by ID.
+func (h *SampleHandler) DeleteSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id, err := primitive.ObjectIDFromHex(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid sample ID"})
+		return
+	}
+
+	result, err := h.Collection.DeleteOne(ctx, bson.M{"_id": id})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete sample"})
+		return
+	}
+	if result.DeletedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+{{/if_eq}}
+{{#if_eq database "redis"}}
+const samplePrefix = "sample:"
+
+// ListSamples returns all samples.
+func (h *SampleHandler) ListSamples(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	keys, err := h.Redis.Keys(ctx, samplePrefix+"*").Result()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve samples"})
+		return
+	}
+
+	samples := make([]models.Sample, 0, len(keys))
+	for _, key := range keys {
+		data, err := h.Redis.Get(ctx, key).Result()
+		if err != nil {
+			continue
+		}
+		var sample models.Sample
+		if err := json.Unmarshal([]byte(data), &sample); err == nil {
+			samples = append(samples, sample)
+		}
+	}
+	c.JSON(http.StatusOK, samples)
+}
+
+// GetSample returns a single sample by ID.
+func (h *SampleHandler) GetSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id := c.Param("id")
+
+	data, err := h.Redis.Get(ctx, samplePrefix+id).Result()
+	if err == redis.Nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	} else if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve sample"})
+		return
+	}
+
+	var sample models.Sample
+	if err := json.Unmarshal([]byte(data), &sample); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to decode sample"})
+		return
+	}
+	c.JSON(http.StatusOK, sample)
+}
+
+// CreateSample creates a new sample.
+func (h *SampleHandler) CreateSample(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	var input models.CreateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+{{#if hasLogging}}
+	h.Logger.Infof("Creating sample: %s", input.Name)
+{{/if}}
+
+	sample := models.Sample{
+		ID:          uuid.New().String(),
+		Name:        input.Name,
+		Description: input.Description,
+		IsActive:    true,
+	}
+
+	data, _ := json.Marshal(sample)
+	if err := h.Redis.Set(ctx, samplePrefix+sample.ID, data, 0).Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create sample"})
+		return
+	}
+	c.JSON(http.StatusCreated, sample)
+}
+
+// UpdateSample updates an existing sample.
+func (h *SampleHandler) UpdateSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id := c.Param("id")
+
+	data, err := h.Redis.Get(ctx, samplePrefix+id).Result()
+	if err == redis.Nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	} else if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve sample"})
+		return
+	}
+
+	var sample models.Sample
+	json.Unmarshal([]byte(data), &sample)
+
+	var input models.UpdateSampleInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if input.Name != nil {
+		sample.Name = *input.Name
+	}
+	if input.Description != nil {
+		sample.Description = *input.Description
+	}
+	if input.IsActive != nil {
+		sample.IsActive = *input.IsActive
+	}
+
+	updated, _ := json.Marshal(sample)
+	h.Redis.Set(ctx, samplePrefix+id, updated, 0)
+	c.JSON(http.StatusOK, sample)
+}
+
+// DeleteSample deletes a sample by ID.
+func (h *SampleHandler) DeleteSample(c *gin.Context) {
+	ctx := c.Request.Context()
+	id := c.Param("id")
+
+	deleted, err := h.Redis.Del(ctx, samplePrefix+id).Result()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete sample"})
+		return
+	}
+	if deleted == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Sample not found"})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+{{/if_eq}}
+{{/if_eq}}

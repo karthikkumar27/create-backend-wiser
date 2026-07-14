@@ -1,0 +1,86 @@
+package config
+
+import (
+	"os"
+)
+
+// Config holds all application configuration.
+type Config struct {
+	// Application
+	AppName     string
+	Environment string
+	Port        string
+
+	// Database
+{{#if_eq databaseType "sql"}}
+	DatabaseURL string
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+	MongoDBURL    string
+	MongoDBName   string
+{{/if_eq}}
+{{#if_eq database "redis"}}
+	RedisURL string
+{{/if_eq}}
+{{/if_eq}}
+
+{{#if hasJwt}}
+	// Authentication
+	SecretKey             string
+	JWTExpirationMinutes  string
+{{/if}}
+
+{{#if hasKafka}}
+	// Kafka
+	KafkaBrokers string
+{{/if}}
+
+{{#if hasRabbitmq}}
+	// RabbitMQ
+	RabbitMQURL string
+{{/if}}
+}
+
+// Load reads configuration from environment variables.
+func Load() *Config {
+	return &Config{
+		AppName:     getEnv("APP_NAME", "{{projectName}}"),
+		Environment: getEnv("ENVIRONMENT", "development"),
+		Port:        getEnv("PORT", "{{defaultPort}}"),
+
+{{#if_eq databaseType "sql"}}
+		DatabaseURL: getEnv("DATABASE_URL", "{{dbConnectionString}}"),
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+		MongoDBURL:  getEnv("MONGODB_URL", "{{dbConnectionString}}"),
+		MongoDBName: getEnv("MONGODB_DB_NAME", "{{projectNameSnake}}"),
+{{/if_eq}}
+{{#if_eq database "redis"}}
+		RedisURL: getEnv("REDIS_URL", "{{dbConnectionString}}"),
+{{/if_eq}}
+{{/if_eq}}
+
+{{#if hasJwt}}
+		SecretKey:            getEnv("SECRET_KEY", "change-me-in-production"),
+		JWTExpirationMinutes: getEnv("JWT_EXPIRATION_MINUTES", "30"),
+{{/if}}
+
+{{#if hasKafka}}
+		KafkaBrokers: getEnv("KAFKA_BROKERS", "localhost:9092"),
+{{/if}}
+
+{{#if hasRabbitmq}}
+		RabbitMQURL: getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+{{/if}}
+	}
+}
+
+// getEnv reads an environment variable with a fallback default value.
+func getEnv(key, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok {
+		return value
+	}
+	return fallback
+}

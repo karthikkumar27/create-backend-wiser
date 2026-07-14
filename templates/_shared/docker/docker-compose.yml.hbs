@@ -1,0 +1,177 @@
+services:
+  app:
+    build: .
+    ports:
+      - "{{defaultPort}}:{{defaultPort}}"
+    environment:
+      - NODE_ENV=production
+      - PORT={{defaultPort}}
+      - DATABASE_URL={{dbConnectionString}}
+{{#if hasKafka}}
+      - KAFKA_BROKERS=kafka:9092
+{{/if}}
+{{#if hasRabbitmq}}
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+{{/if}}
+    depends_on:
+{{#if dbDockerImage}}
+      db:
+        condition: service_healthy
+{{/if}}
+{{#if hasKafka}}
+      kafka:
+        condition: service_started
+{{/if}}
+{{#if hasRabbitmq}}
+      rabbitmq:
+        condition: service_healthy
+{{/if}}
+    restart: unless-stopped
+
+{{#if dbDockerImage}}
+  db:
+{{#if_eq database "postgresql"}}
+    image: {{dbDockerImage}}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: {{projectNameSnake}}
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+    image: {{dbDockerImage}}
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: {{projectNameSnake}}
+      MYSQL_USER: app
+      MYSQL_PASSWORD: password
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+    image: {{dbDockerImage}}
+    environment:
+      MARIADB_ROOT_PASSWORD: password
+      MARIADB_DATABASE: {{projectNameSnake}}
+      MARIADB_USER: app
+      MARIADB_PASSWORD: password
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "mongodb"}}
+    image: {{dbDockerImage}}
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: {{projectNameSnake}}
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "redis"}}
+    image: {{dbDockerImage}}
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "sql-server"}}
+    image: {{dbDockerImage}}
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong!Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    volumes:
+      - db_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'YourStrong!Passw0rd' -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{#if_eq database "dynamodb"}}
+    image: {{dbDockerImage}}
+    command: "-jar DynamoDBLocal.jar -sharedDb"
+    ports:
+      - "{{dbPort}}:{{dbPort}}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if_eq}}
+{{/if}}
+
+{{#if hasKafka}}
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.7.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.7.0
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+{{/if}}
+
+{{#if hasRabbitmq}}
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+{{/if}}
+
+volumes:
+{{#if dbDockerImage}}
+  db_data:
+{{/if}}

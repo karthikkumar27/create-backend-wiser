@@ -1,0 +1,65 @@
+import { IsString, IsNotEmpty, IsOptional, MaxLength } from "class-validator";
+{{#if (or hasSwagger hasScalar)}}
+import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
+{{/if}}
+
+export class CreateSampleDto {
+{{#if (or hasSwagger hasScalar)}}
+  @ApiProperty({
+    description: "The name of the sample",
+    example: "My Sample",
+    maxLength: 255,
+  })
+{{/if}}
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  name!: string;
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiPropertyOptional({
+    description: "A description of the sample",
+    example: "This is a sample resource",
+    maxLength: 1000,
+  })
+{{/if}}
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  description?: string;
+}
+
+{{#if (or hasSwagger hasScalar)}}
+export class UpdateSampleDto extends PartialType(CreateSampleDto) {}
+{{else}}
+export class UpdateSampleDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  description?: string;
+}
+{{/if}}
+
+{{#if (or hasSwagger hasScalar)}}
+export class SampleResponseDto {
+  @ApiProperty({ example: "1" })
+  id!: string;
+
+  @ApiProperty({ example: "My Sample" })
+  name!: string;
+
+  @ApiProperty({ example: "This is a sample resource" })
+  description!: string;
+
+  @ApiProperty({ example: "2024-01-01T00:00:00.000Z" })
+  createdAt!: Date;
+
+  @ApiProperty({ example: "2024-01-01T00:00:00.000Z" })
+  updatedAt!: Date;
+}
+{{/if}}

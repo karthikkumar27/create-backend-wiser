@@ -1,0 +1,80 @@
+package models
+
+{{#if_eq databaseType "sql"}}
+import (
+	"time"
+)
+
+// Sample represents a sample resource in the database.
+type Sample struct {
+	ID          uint      `json:"id" gorm:"primaryKey"`
+	Name        string    `json:"name" gorm:"size:255;not null;index"`
+	Description string    `json:"description" gorm:"type:text"`
+	IsActive    bool      `json:"is_active" gorm:"default:true"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// CreateSampleInput is the input schema for creating a sample.
+type CreateSampleInput struct {
+	Name        string `json:"name" binding:"required,min=1,max=255"`
+	Description string `json:"description" binding:"max=2000"`
+}
+
+// UpdateSampleInput is the input schema for updating a sample.
+type UpdateSampleInput struct {
+	Name        *string `json:"name" binding:"omitempty,min=1,max=255"`
+	Description *string `json:"description" binding:"omitempty,max=2000"`
+	IsActive    *bool   `json:"is_active"`
+}
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+import (
+	"go.mongodb.org/mongo-driver/bson/primitive"
+)
+
+// Sample represents a sample resource in MongoDB.
+type Sample struct {
+	ID          primitive.ObjectID `json:"id" bson:"_id,omitempty"`
+	Name        string             `json:"name" bson:"name"`
+	Description string             `json:"description" bson:"description"`
+	IsActive    bool               `json:"is_active" bson:"is_active"`
+}
+
+// CreateSampleInput is the input schema for creating a sample.
+type CreateSampleInput struct {
+	Name        string `json:"name" binding:"required,min=1,max=255"`
+	Description string `json:"description" binding:"max=2000"`
+}
+
+// UpdateSampleInput is the input schema for updating a sample.
+type UpdateSampleInput struct {
+	Name        *string `json:"name,omitempty" bson:"name,omitempty" binding:"omitempty,min=1,max=255"`
+	Description *string `json:"description,omitempty" bson:"description,omitempty" binding:"omitempty,max=2000"`
+	IsActive    *bool   `json:"is_active,omitempty" bson:"is_active,omitempty"`
+}
+{{/if_eq}}
+{{#if_eq database "redis"}}
+// Sample represents a sample resource stored in Redis.
+type Sample struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	IsActive    bool   `json:"is_active"`
+}
+
+// CreateSampleInput is the input schema for creating a sample.
+type CreateSampleInput struct {
+	Name        string `json:"name" binding:"required,min=1,max=255"`
+	Description string `json:"description" binding:"max=2000"`
+}
+
+// UpdateSampleInput is the input schema for updating a sample.
+type UpdateSampleInput struct {
+	Name        *string `json:"name" binding:"omitempty,min=1,max=255"`
+	Description *string `json:"description" binding:"omitempty,max=2000"`
+	IsActive    *bool   `json:"is_active"`
+}
+{{/if_eq}}
+{{/if_eq}}

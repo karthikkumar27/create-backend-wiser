@@ -1,0 +1,117 @@
+/// <reference types="vitest/globals" />
+import { Test, TestingModule } from "@nestjs/testing";
+import { NotFoundException } from "@nestjs/common";
+import { SampleService } from "../../../src/sample/sample.service";
+{{#if usePrisma}}
+import { PrismaService } from "../../../src/prisma/prisma.service";
+{{/if}}
+{{#if useTypeOrm}}
+import { getRepositoryToken } from "@nestjs/typeorm";
+import { SampleEntity } from "../../../src/sample/sample.entity";
+{{/if}}
+{{#if useMongoose}}
+import { getModelToken } from "@nestjs/mongoose";
+import { Sample } from "../../../src/sample/sample.schema";
+{{/if}}
+
+describe("SampleService", () => {
+  let service: SampleService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        SampleService,
+{{#if usePrisma}}
+        { provide: PrismaService, useValue: {} },
+{{/if}}
+{{#if useTypeOrm}}
+        { provide: getRepositoryToken(SampleEntity), useValue: {} },
+{{/if}}
+{{#if useMongoose}}
+        { provide: getModelToken(Sample.name), useValue: {} },
+{{/if}}
+      ],
+    }).compile();
+
+    service = module.get<SampleService>(SampleService);
+  });
+
+  it("should be defined", () => {
+    expect(service).toBeDefined();
+  });
+
+  describe("create", () => {
+    it("should create and return a sample", () => {
+      const result = service.create({ name: "Test Sample" });
+
+      expect(result).toMatchObject({
+        id: expect.any(String),
+        name: "Test Sample",
+        description: "",
+        createdAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+      });
+    });
+
+    it("should create a sample with description", () => {
+      const result = service.create({
+        name: "Test",
+        description: "A description",
+      });
+
+      expect(result.description).toBe("A description");
+    });
+  });
+
+  describe("findAll", () => {
+    it("should return paginated results", () => {
+      service.create({ name: "Sample 1" });
+      service.create({ name: "Sample 2" });
+
+      const result = service.findAll({ page: 1, limit: 20 });
+
+      expect(result.items).toHaveLength(2);
+      expect(result.pagination.total).toBe(2);
+      expect(result.pagination.page).toBe(1);
+    });
+
+    it("should respect pagination limits", () => {
+      service.create({ name: "Sample 1" });
+      service.create({ name: "Sample 2" });
+      service.create({ name: "Sample 3" });
+
+      const result = service.findAll({ page: 1, limit: 2 });
+
+      expect(result.items).toHaveLength(2);
+      expect(result.pagination.total).toBe(3);
+      expect(result.pagination.hasNext).toBe(true);
+    });
+  });
+
+  describe("findOne", () => {
+    it("should return a sample by id", () => {
+      const created = service.create({ name: "Test" });
+      const result = service.findOne(created.id);
+
+      expect(result.name).toBe("Test");
+    });
+
+    it("should throw NotFoundException for invalid id", () => {
+      expect(() => service.findOne("999")).toThrow(NotFoundException);
+    });
+  });
+
+  describe("remove", () => {
+    it("should remove and return the deleted sample", () => {
+      const created = service.create({ name: "To Delete" });
+      const removed = service.remove(created.id);
+
+      expect(removed.id).toBe(created.id);
+      expect(() => service.findOne(created.id)).toThrow(NotFoundException);
+    });
+
+    it("should throw NotFoundException for invalid id", () => {
+      expect(() => service.remove("999")).toThrow(NotFoundException);
+    });
+  });
+});

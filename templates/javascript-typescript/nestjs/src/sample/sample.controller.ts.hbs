@@ -1,0 +1,97 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  HttpCode,
+  HttpStatus,
+} from "@nestjs/common";
+{{#if (or hasSwagger hasScalar)}}
+import { ApiTags, ApiOperation{{#if hasJwt}}, ApiSecurity{{/if}} } from "@nestjs/swagger";
+import { ApiWrappedResponse, ApiWrappedPaginatedResponse, ApiErrorResponse } from "../common/decorators";
+import { CreateSampleDto, UpdateSampleDto, SampleResponseDto } from "./dto/create-sample.dto";
+{{else}}
+import { CreateSampleDto, UpdateSampleDto } from "./dto/create-sample.dto";
+{{/if}}
+import { Paginated } from "../common/interceptors";
+import { PaginationQueryDto } from "../common/dto";
+{{#if hasJwt}}
+import { Public } from "../auth";
+{{/if}}
+import { SampleService } from "./sample.service";
+
+{{#if (or hasSwagger hasScalar)}}
+@ApiTags("Samples")
+{{/if}}
+@Controller("samples")
+export class SampleController {
+  constructor(private readonly sampleService: SampleService) {}
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Get all samples (paginated)" })
+  @ApiWrappedPaginatedResponse({ status: 200, description: "Paginated list of samples", type: SampleResponseDto })
+{{#if hasJwt}}
+  @ApiSecurity({})
+{{/if}}
+{{/if}}
+{{#if hasJwt}}
+  @Public()
+{{/if}}
+  @Get()
+  @Paginated()
+  findAll(@Query() query: PaginationQueryDto) {
+    return this.sampleService.findAll(query);
+  }
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Get a sample by ID" })
+  @ApiWrappedResponse({ status: 200, description: "Sample found", type: SampleResponseDto })
+  @ApiErrorResponse({ status: 404, description: "Sample not found" })
+{{#if hasJwt}}
+  @ApiSecurity({})
+{{/if}}
+{{/if}}
+{{#if hasJwt}}
+  @Public()
+{{/if}}
+  @Get(":id")
+  findOne(@Param("id") id: string) {
+    return this.sampleService.findOne(id);
+  }
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Create a new sample" })
+  @ApiWrappedResponse({ status: 201, description: "Sample created", type: SampleResponseDto })
+  @ApiErrorResponse({ status: 400, description: "Invalid input data" })
+{{/if}}
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  create(@Body() createSampleDto: CreateSampleDto) {
+    return this.sampleService.create(createSampleDto);
+  }
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Update a sample" })
+  @ApiWrappedResponse({ status: 200, description: "Sample updated", type: SampleResponseDto })
+  @ApiErrorResponse({ status: 404, description: "Sample not found" })
+  @ApiErrorResponse({ status: 400, description: "Invalid input data" })
+{{/if}}
+  @Put(":id")
+  update(@Param("id") id: string, @Body() updateSampleDto: UpdateSampleDto) {
+    return this.sampleService.update(id, updateSampleDto);
+  }
+
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Delete a sample" })
+  @ApiWrappedResponse({ status: 200, description: "Sample deleted", type: SampleResponseDto })
+  @ApiErrorResponse({ status: 404, description: "Sample not found" })
+{{/if}}
+  @Delete(":id")
+  remove(@Param("id") id: string) {
+    return this.sampleService.remove(id);
+  }
+}

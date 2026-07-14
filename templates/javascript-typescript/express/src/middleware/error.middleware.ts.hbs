@@ -1,0 +1,70 @@
+import type { Request, Response, NextFunction } from "express";
+import { StatusCodes } from "http-status-codes";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+export interface AppError extends Error {
+  statusCode?: number;
+  isOperational?: boolean;
+}
+
+export function errorHandler(
+  err: AppError,
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+): void {
+  const statusCode = err.statusCode || StatusCodes.INTERNAL_SERVER_ERROR;
+  const message = err.message || "Internal Server Error";
+
+{{#if hasLogging}}
+  // Log the error
+  if (statusCode >= 500) {
+    logger.error("Server error:", {
+      message: err.message,
+      stack: err.stack,
+      statusCode,
+    });
+  } else {
+    logger.warn("Client error:", {
+      message: err.message,
+      statusCode,
+    });
+  }
+{{else}}
+  // Log the error
+  if (statusCode >= 500) {
+    console.error("Server error:", err.message, err.stack);
+  }
+{{/if}}
+
+  res.status(statusCode).json({
+    success: false,
+    message,
+    ...(process.env.NODE_ENV === "development" && {
+      stack: err.stack,
+    }),
+  });
+}
+
+/**
+ * Create an operational error with a status code.
+ */
+export function createError(message: string, statusCode: number): AppError {
+  const error: AppError = new Error(message);
+  error.statusCode = statusCode;
+  error.isOperational = true;
+  return error;
+}
+
+/**
+ * Async route handler wrapper to catch promise rejections.
+ */
+export function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}

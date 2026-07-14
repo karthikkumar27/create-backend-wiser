@@ -1,0 +1,282 @@
+# Technical Standards Document (TSD)
+
+**Project:** {{projectName}}
+**Stack:** {{frameworkDisplayName}} + {{databaseDisplayName}} ({{packageManager}})
+**Generated:** {{languageDisplayName}}
+
+---
+
+## 1. Naming Conventions
+
+| Aspect | Convention | Example |
+|--------|-----------|---------|
+| **Variables** | {{namingConventions.variables.style}} | `{{namingConventions.variables.example}}` |
+| **Functions** | {{namingConventions.functions.style}} | `{{namingConventions.functions.example}}` |
+| **Classes/Structs** | {{namingConventions.classes.style}} | `{{namingConventions.classes.example}}` |
+| **Interfaces/Traits** | {{namingConventions.interfaces.style}} | `{{namingConventions.interfaces.example}}` |
+| **Files** | {{namingConventions.files.style}} | `{{namingConventions.files.example}}` |
+| **Directories** | {{namingConventions.directories.style}} | `{{namingConventions.directories.example}}` |
+| **Constants** | {{namingConventions.constants.style}} | `{{namingConventions.constants.example}}` |
+| **Database Tables** | {{namingConventions.dbTables.style}} | `{{namingConventions.dbTables.example}}` |
+
+### Additional Naming Rules
+
+- **Boolean variables**: Prefix with `is`, `has`, `can`, `should` (e.g., `isActive`, `hasPermission`)
+- **Event handlers**: Prefix with `on` or `handle` (e.g., `onUserCreated`, `handlePayment`)
+- **Private members**: Follow language convention (underscore prefix in Python, private keyword in Java/TS)
+- **Enums**: PascalCase for the type, UPPER_SNAKE for values (language-dependent)
+- **API endpoints**: Use kebab-case for multi-word resources (`/api/v1/user-profiles`)
+
+---
+
+## 2. Project Structure
+
+```
+{{projectName}}/
+{{#if_eq language "javascript-typescript"}}
+├── src/
+│   ├── index.ts              # Application entry point
+│   ├── app.ts                # Framework setup and middleware
+│   ├── routes/               # Route definitions (one file per resource)
+│   ├── controllers/          # Request handlers (thin — delegate to services)
+│   ├── services/             # Business logic (core domain logic lives here)
+│   ├── models/               # Data models / ORM entities
+│   ├── middleware/            # Custom middleware (auth, error handling, logging)
+│   ├── config/               # Configuration (env, database, external services)
+│   ├── utils/                # Pure utility functions (no side effects)
+│   └── types/                # TypeScript type definitions
+├── tests/
+│   ├── unit/                 # Unit tests (isolated, no I/O)
+│   └── integration/          # Integration tests (with database/API)
+{{/if_eq}}
+{{#if_eq language "python-fastapi"}}
+├── app/
+│   ├── main.py               # Application entry point
+│   ├── routers/              # API route handlers (one per resource)
+│   ├── services/             # Business logic
+│   ├── models/               # SQLAlchemy / ODM models
+│   ├── schemas/              # Pydantic request/response schemas
+│   ├── config/               # Settings and database connection
+│   ├── middleware/            # Custom middleware
+│   └── utils/                # Utility functions
+├── tests/                    # Test files
+├── alembic/                  # Database migrations (SQL databases)
+{{/if_eq}}
+{{#if_eq language "go"}}
+├── main.go                   # Application entry point
+├── config/                   # Configuration loading
+├── handlers/                 # HTTP request handlers
+├── services/                 # Business logic
+├── models/                   # Data structures and ORM models
+├── middleware/                # HTTP middleware
+├── routes/                   # Route registration
+├── utils/                    # Utility functions
+├── tests/                    # Test files
+{{/if_eq}}
+```
+
+### Structure Rules
+
+1. **One resource per file** — `user.route.ts`, `order.service.ts`, not `routes.ts` containing everything
+2. **No circular imports** — dependency flow: routes → controllers → services → models
+3. **Config at the boundary** — all environment variables read in `config/`, never scattered
+4. **Tests mirror source** — `src/services/user.service.ts` → `tests/unit/services/user.service.test.ts`
+
+---
+
+## 3. API Design Guidelines
+
+### RESTful Conventions
+
+| Operation | Method | Path | Status Code |
+|-----------|--------|------|-------------|
+| List | GET | `/api/v1/resources` | 200 |
+| Get one | GET | `/api/v1/resources/:id` | 200 |
+| Create | POST | `/api/v1/resources` | 201 |
+| Update (full) | PUT | `/api/v1/resources/:id` | 200 |
+| Update (partial) | PATCH | `/api/v1/resources/:id` | 200 |
+| Delete | DELETE | `/api/v1/resources/:id` | 204 |
+
+### Response Format
+
+**Success response:**
+```json
+{
+  "data": { ... },
+  "meta": {
+    "requestId": "uuid",
+    "timestamp": "ISO-8601"
+  }
+}
+```
+
+**List response with pagination:**
+```json
+{
+  "data": [ ... ],
+  "meta": {
+    "total": 100,
+    "page": 1,
+    "limit": 20,
+    "hasMore": true
+  }
+}
+```
+
+**Error response:**
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Human-readable description",
+    "details": [
+      { "field": "email", "message": "Invalid email format" }
+    ]
+  }
+}
+```
+
+### Versioning
+
+- Use URL path versioning: `/api/v1/`, `/api/v2/`
+- Maintain backward compatibility within a major version
+- Deprecate old versions with `Sunset` header before removal
+
+### Pagination
+
+- Use **cursor-based pagination** for large/real-time datasets
+- Use **offset pagination** only for small, static datasets
+- Always return `hasMore` or `nextCursor` in the response
+
+---
+
+## 4. Performance Optimization
+
+### Database
+
+{{#if_eq databaseType "sql"}}
+- **Connection pooling**: Configure pool size to `(CPU cores * 2) + effective_spindle_count`
+- **Query optimization**: Always check `EXPLAIN ANALYZE` for queries touching >1000 rows
+- **Indexing**: Create indexes for all WHERE, JOIN, and ORDER BY columns
+- **Partial indexes**: Use for frequently filtered subsets (e.g., `WHERE status = 'active'`)
+- **Avoid N+1**: Use eager loading / JOINs / batch queries
+- **Pagination**: Never use `OFFSET` for deep pagination — use keyset (cursor) pagination
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+- **Connection pooling**: Reuse client instances across requests (module-level initialization)
+- **Document design**: Embed frequently accessed related data to reduce round trips
+- **Indexing**: Create indexes for all query patterns; use compound indexes for multi-field queries
+- **Projection**: Only fetch fields you need — never fetch entire documents unnecessarily
+- **Batch operations**: Use bulk writes for multi-document updates
+{{/if_eq}}
+
+### API Performance
+
+- **Response compression**: Enable gzip/brotli for responses > 1KB
+- **HTTP caching**: Set `Cache-Control`, `ETag`, and `Last-Modified` headers for GET endpoints
+- **Payload size**: Limit response payload; use pagination and field selection
+- **Connection reuse**: Use HTTP keep-alive; configure timeouts appropriately
+- **Async processing**: Offload long-running operations to background jobs/queues
+
+### Application
+
+- **Startup optimization**: Lazy-load heavy modules; warm up connections on boot
+- **Memory management**: Watch for memory leaks in long-running processes
+- **Monitoring**: Track p50, p95, p99 latencies for all endpoints
+- **Rate limiting**: Implement per-client rate limiting to prevent abuse
+- **Request timeout**: Set appropriate timeouts (30s default, 5s for health checks)
+
+---
+
+## 5. Error Handling Patterns
+
+### Error Hierarchy
+
+```
+BaseError (application root error)
+├── ValidationError (400)        — invalid input data
+├── AuthenticationError (401)    — missing or invalid credentials
+├── ForbiddenError (403)         — insufficient permissions
+├── NotFoundError (404)          — resource does not exist
+├── ConflictError (409)          — duplicate or state conflict
+└── InternalError (500)          — unexpected server error
+```
+
+### Rules
+
+1. **Centralized error handler**: All errors flow through a single middleware/handler
+2. **Structured logging**: Log errors with context: `{ requestId, userId, endpoint, error, stack }`
+3. **No stack traces in responses**: Never expose internal details to clients in production
+4. **Fail fast**: Validate inputs at the boundary; reject invalid requests immediately
+5. **Graceful degradation**: If a non-critical service fails, return cached/default data
+6. **Idempotency**: Design mutations to be safely retried (use idempotency keys)
+
+---
+
+## 6. Security Checklist
+
+### Input Validation
+- [ ] All request bodies validated against a schema before processing
+- [ ] Query parameters validated and sanitized
+- [ ] File uploads restricted by type and size
+- [ ] No raw user input in SQL queries, shell commands, or templates
+
+### Authentication & Authorization
+{{#if hasJwt}}
+- [ ] JWT tokens have reasonable expiration (15min access, 7d refresh)
+- [ ] Refresh tokens stored securely (httpOnly cookie or secure storage)
+- [ ] Token revocation mechanism in place
+{{/if}}
+- [ ] Passwords hashed with bcrypt/argon2 (never MD5/SHA)
+- [ ] Role-based access control (RBAC) for protected endpoints
+- [ ] Rate limiting on authentication endpoints (prevent brute force)
+
+### Network & Transport
+- [ ] HTTPS enforced in production (HSTS header set)
+- [ ] CORS configured with explicit allowed origins (no wildcards in production)
+- [ ] Security headers set (X-Content-Type-Options, X-Frame-Options, CSP)
+- [ ] API keys/secrets never committed to version control
+
+### Data Protection
+- [ ] Sensitive data encrypted at rest
+- [ ] PII handling compliant with regulations (GDPR, CCPA)
+- [ ] Database credentials rotated regularly
+- [ ] Audit logging for sensitive operations
+
+---
+
+## 7. Code Review Checklist
+
+### Functionality
+- [ ] Code does what the PR description says
+- [ ] Edge cases handled (empty arrays, null values, boundary conditions)
+- [ ] Error scenarios covered and tested
+
+### Code Quality
+- [ ] Follows naming conventions defined in this document
+- [ ] No hardcoded values — configuration externalized
+- [ ] No commented-out code committed
+- [ ] Functions are small and single-purpose
+
+### Performance
+- [ ] No N+1 query patterns
+- [ ] Large datasets paginated
+- [ ] Appropriate indexes exist for new queries
+- [ ] No blocking operations on the main thread
+
+### Security
+- [ ] No secrets or credentials in code
+- [ ] User input validated and sanitized
+- [ ] SQL injection prevention (parameterized queries / ORM)
+- [ ] Authorization checks on protected endpoints
+
+### Testing
+- [ ] Unit tests cover happy path and error cases
+- [ ] Integration tests for new API endpoints
+- [ ] Tests are deterministic (no flaky tests)
+- [ ] Test data cleaned up after each test
+
+### Documentation
+- [ ] README updated if setup steps changed
+- [ ] API changes reflected in OpenAPI spec
+- [ ] Complex logic has inline comments explaining "why" (not "what")

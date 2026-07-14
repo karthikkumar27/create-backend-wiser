@@ -1,0 +1,117 @@
+package config
+
+import (
+{{#if_eq databaseType "sql"}}
+	"fmt"
+	"log"
+	"time"
+
+{{#if_eq database "postgresql"}}
+	"gorm.io/driver/postgres"
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+	"gorm.io/driver/mysql"
+{{/if_eq}}
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/models"
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+	"context"
+	"time"
+
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+{{/if_eq}}
+{{#if_eq database "redis"}}
+	"context"
+
+	"github.com/redis/go-redis/v9"
+{{/if_eq}}
+{{/if_eq}}
+)
+
+{{#if_eq databaseType "sql"}}
+// DB is the global database connection type.
+type DB = *gorm.DB
+
+// ConnectDB establishes a connection to the SQL database and runs auto-migration.
+func ConnectDB(cfg *Config) (DB, error) {
+{{#if_eq database "postgresql"}}
+	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+	db, err := gorm.Open(mysql.Open(cfg.DatabaseURL), &gorm.Config{
+{{/if_eq}}
+		Logger: logger.Default.LogMode(logger.Warn),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	// Configure connection pool
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get underlying sql.DB: %w", err)
+	}
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetMaxOpenConns(100)
+	sqlDB.SetConnMaxLifetime(time.Hour)
+
+	// Auto-migrate models (use proper migrations in production)
+	if err := db.AutoMigrate(&models.Sample{}); err != nil {
+		log.Printf("Warning: auto-migration failed: %v", err)
+	}
+
+	return db, nil
+}
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+// DB is the global database connection type.
+type DB = *mongo.Database
+
+// ConnectDB establishes a connection to MongoDB.
+func ConnectDB(cfg *Config) (DB, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	clientOpts := options.Client().ApplyURI(cfg.MongoDBURL)
+	client, err := mongo.Connect(ctx, clientOpts)
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to MongoDB: %w", err)
+	}
+
+	// Verify connection
+	if err := client.Ping(ctx, nil); err != nil {
+		return nil, fmt.Errorf("failed to ping MongoDB: %w", err)
+	}
+
+	return client.Database(cfg.MongoDBName), nil
+}
+{{/if_eq}}
+{{#if_eq database "redis"}}
+// DB is the global database connection type.
+type DB = *redis.Client
+
+// ConnectDB establishes a connection to Redis.
+func ConnectDB(cfg *Config) (DB, error) {
+	opts, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse Redis URL: %w", err)
+	}
+
+	client := redis.NewClient(opts)
+
+	// Verify connection
+	ctx := context.Background()
+	if err := client.Ping(ctx).Err(); err != nil {
+		return nil, fmt.Errorf("failed to ping Redis: %w", err)
+	}
+
+	return client, nil
+}
+{{/if_eq}}
+{{/if_eq}}

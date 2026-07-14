@@ -1,0 +1,29 @@
+{
+  "framework": "fastapi",
+  "language": "python-fastapi",
+  "files": [
+    { "template": "pyproject.toml.hbs", "output": "pyproject.toml" },
+    { "template": "requirements.txt.hbs", "output": "requirements.txt" },
+    { "template": "app/main.py.hbs", "output": "app/main.py" },
+    { "template": "app/__init__.py.hbs", "output": "app/__init__.py" },
+    { "template": "app/config/settings.py.hbs", "output": "app/config/settings.py" },
+    { "template": "app/config/__init__.py.hbs", "output": "app/config/__init__.py" },
+    { "template": "app/config/database.py.hbs", "output": "app/config/database.py" },
+    { "template": "app/routers/health.py.hbs", "output": "app/routers/health.py" },
+    { "template": "app/routers/sample.py.hbs", "output": "app/routers/sample.py" },
+    { "template": "app/routers/__init__.py.hbs", "output": "app/routers/__init__.py" },
+    { "template": "app/models/sample.py.hbs", "output": "app/models/sample.py" },
+    { "template": "app/models/__init__.py.hbs", "output": "app/models/__init__.py" },
+    { "template": "app/schemas/sample.py.hbs", "output": "app/schemas/sample.py" },
+    { "template": "app/schemas/__init__.py.hbs", "output": "app/schemas/__init__.py" },
+    { "template": ".gitignore.hbs", "output": ".gitignore" }
+  ],
+  "sharedFiles": [
+    { "template": "_shared/docker/Dockerfile.hbs", "output": "Dockerfile", "condition": "hasDocker" },
+    { "template": "_shared/docker/docker-compose.yml.hbs", "output": "docker-compose.yml", "condition": "hasDocker" },
+    { "template": "_shared/README.md.hbs", "output": "README.md" },
+    { "template": "_shared/.env.example.hbs", "output": ".env.example" },
+    { "template": "_shared/tsd/TECHNICAL_STANDARDS.md.hbs", "output": "docs/TECHNICAL_STANDARDS.md", "condition": "generateTSD" }
+  ],
+  "directories": ["app/routers", "app/models", "app/schemas", "app/config", "app/middleware", "app/utils", "tests"]
+}

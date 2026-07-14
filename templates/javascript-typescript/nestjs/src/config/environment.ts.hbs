@@ -1,0 +1,62 @@
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from "class-validator";
+
+export enum Environment {
+  Development = "development",
+  Staging = "staging",
+  Production = "production",
+  Test = "test",
+}
+
+export class EnvironmentVariables {
+  @IsEnum(Environment)
+  NODE_ENV!: Environment;
+
+  @IsNumber()
+  @Min(0)
+  @Max(65535)
+  PORT!: number;
+
+{{#if hasCors}}
+  @IsOptional()
+  @IsString()
+  CORS_ORIGINS?: string;
+
+{{/if}}
+{{#if hasLogging}}
+  @IsOptional()
+  @IsString()
+  LOG_LEVEL?: string;
+
+{{/if}}
+  @IsString()
+  DATABASE_URL!: string;
+
+{{#if hasJwt}}
+  @IsString()
+  JWT_SECRET!: string;
+
+  @IsOptional()
+  @IsString()
+  JWT_EXPIRES_IN?: string;
+
+{{/if}}
+{{#if hasKafka}}
+  @IsOptional()
+  @IsString()
+  KAFKA_BROKERS?: string;
+
+{{/if}}
+{{#if hasRabbitmq}}
+  @IsOptional()
+  @IsString()
+  RABBITMQ_URL?: string;
+
+{{/if}}
+}

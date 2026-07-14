@@ -1,0 +1,46 @@
+module github.com/{{projectNameKebab}}/{{projectNameKebab}}
+
+go 1.23
+
+require (
+	github.com/gin-gonic/gin v1.10.0
+	github.com/joho/godotenv v1.5.1
+{{#if_eq databaseType "sql"}}
+	gorm.io/gorm v1.25.12
+{{#if_eq database "postgresql"}}
+	gorm.io/driver/postgres v1.5.11
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+	gorm.io/driver/mysql v1.5.7
+{{/if_eq}}
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+	go.mongodb.org/mongo-driver v1.17.0
+{{/if_eq}}
+{{#if_eq database "redis"}}
+	github.com/redis/go-redis/v9 v9.7.0
+{{/if_eq}}
+{{/if_eq}}
+{{#if hasJwt}}
+	github.com/golang-jwt/jwt/v5 v5.2.1
+	golang.org/x/crypto v0.31.0
+{{/if}}
+{{#if hasSwagger}}
+	github.com/swaggo/gin-swagger v1.6.0
+	github.com/swaggo/swag v1.16.4
+	github.com/swaggo/files v1.0.1
+{{/if}}
+{{#if hasLogging}}
+	go.uber.org/zap v1.27.0
+{{/if}}
+{{#if hasTesting}}
+	github.com/stretchr/testify v1.10.0
+{{/if}}
+{{#if hasKafka}}
+	github.com/segmentio/kafka-go v0.4.47
+{{/if}}
+{{#if hasRabbitmq}}
+	github.com/rabbitmq/amqp091-go v1.10.0
+{{/if}}
+)

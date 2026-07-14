@@ -1,0 +1,60 @@
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+  SetMetadata,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { Request } from "express";
+import { map, Observable } from "rxjs";
+
+const SKIP_TRANSFORM_KEY = "skipTransform";
+const PAGINATED_KEY = "paginated";
+
+export const SkipTransform = () => SetMetadata(SKIP_TRANSFORM_KEY, true);
+export const Paginated = () => SetMetadata(PAGINATED_KEY, true);
+
+@Injectable()
+export class TransformInterceptor implements NestInterceptor {
+  constructor(private readonly reflector: Reflector) {}
+
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<unknown> {
+    const skip = this.reflector.getAllAndOverride<boolean>(
+      SKIP_TRANSFORM_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    if (skip) {
+      return next.handle();
+    }
+
+    const isPaginated = this.reflector.getAllAndOverride<boolean>(
+      PAGINATED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    const request = context.switchToHttp().getRequest<Request>();
+
+    return next.handle().pipe(
+      map((data) => {
+        const meta: Record<string, unknown> = {
+          timestamp: new Date().toISOString(),
+          path: request.url,
+        };
+
+        if (isPaginated && data?.items && data?.pagination) {
+          return {
+            data: data.items,
+            meta: { ...meta, pagination: data.pagination },
+          };
+        }
+
+        return { data, meta };
+      }),
+    );
+  }
+}

@@ -1,0 +1,107 @@
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { CreateSampleDto, UpdateSampleDto } from "./dto/create-sample.dto";
+import { PaginationQueryDto, PaginatedResult, paginate } from "../common/dto";
+{{#if usePrisma}}
+import { PrismaService } from "../prisma/prisma.service";
+{{/if}}
+{{#if useTypeOrm}}
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
+import { SampleEntity } from "./sample.entity";
+{{/if}}
+{{#if useMongoose}}
+import { InjectModel } from "@nestjs/mongoose";
+import { Model } from "mongoose";
+import { Sample as SampleModel, SampleDocument } from "./sample.schema";
+{{/if}}
+
+export interface Sample {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+@Injectable()
+export class SampleService {
+{{#if usePrisma}}
+  constructor(private readonly prisma: PrismaService) {}
+{{else if useTypeOrm}}
+  constructor(
+    @InjectRepository(SampleEntity)
+    private readonly sampleRepository: Repository<SampleEntity>,
+  ) {}
+{{else if useMongoose}}
+  constructor(
+    @InjectModel(SampleModel.name)
+    private readonly sampleModel: Model<SampleDocument>,
+  ) {}
+{{/if}}
+
+  // In-memory store — replace with your ORM calls in production
+  private samples: Sample[] = [];
+  private nextId = 1;
+
+  findAll(query: PaginationQueryDto): PaginatedResult<Sample> {
+    const { page = 1, limit = 20 } = query;
+    const total = this.samples.length;
+    const start = (page - 1) * limit;
+    const items = this.samples.slice(start, start + limit);
+
+    return paginate(items, total, query);
+  }
+
+  findOne(id: string): Sample {
+    const sample = this.samples.find((s) => s.id === id);
+
+    if (!sample) {
+      throw new NotFoundException(`Sample with id '${id}' not found`);
+    }
+
+    return sample;
+  }
+
+  create(dto: CreateSampleDto): Sample {
+    const sample: Sample = {
+      id: String(this.nextId++),
+      name: dto.name,
+      description: dto.description || "",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    this.samples.push(sample);
+
+    return sample;
+  }
+
+  update(id: string, dto: UpdateSampleDto): Sample {
+    const index = this.samples.findIndex((s) => s.id === id);
+
+    if (index === -1) {
+      throw new NotFoundException(`Sample with id '${id}' not found`);
+    }
+
+    this.samples[index] = {
+      ...this.samples[index],
+      ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.description !== undefined && { description: dto.description }),
+      updatedAt: new Date(),
+    };
+
+    return this.samples[index];
+  }
+
+  remove(id: string): Sample {
+    const index = this.samples.findIndex((s) => s.id === id);
+
+    if (index === -1) {
+      throw new NotFoundException(`Sample with id '${id}' not found`);
+    }
+
+    const [deleted] = this.samples.splice(index, 1);
+
+    return deleted;
+  }
+}

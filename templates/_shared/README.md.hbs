@@ -1,0 +1,196 @@
+# {{projectName}}
+
+> Generated with [create-backend-wiser](https://github.com/create-backend-wiser)
+
+## Stack
+
+| Component | Choice |
+|-----------|--------|
+| **Language** | {{languageDisplayName}} |
+| **Framework** | {{frameworkDisplayName}} |
+| **Database** | {{databaseDisplayName}} ({{databaseType}}) |
+| **Package Manager** | {{packageManager}} |
+
+## Getting Started
+
+### Prerequisites
+
+{{#if_eq language "javascript-typescript"}}
+- Node.js >= 18
+{{/if_eq}}
+{{#if_eq language "python-fastapi"}}
+- Python >= 3.11
+{{/if_eq}}
+{{#if_eq language "python-django"}}
+- Python >= 3.11
+{{/if_eq}}
+{{#if_eq language "go"}}
+- Go >= 1.22
+{{/if_eq}}
+{{#if_eq language "java"}}
+- Java >= 21 (JDK)
+{{/if_eq}}
+{{#if_eq language "rust"}}
+- Rust >= 1.80 (via rustup)
+{{/if_eq}}
+{{#if_eq language "kotlin"}}
+- Java >= 21 (JDK)
+- Kotlin >= 2.0
+{{/if_eq}}
+{{#if_eq language "php"}}
+- PHP >= 8.3
+- Composer
+{{/if_eq}}
+{{#if_eq language "ruby"}}
+- Ruby >= 3.3
+- Bundler
+{{/if_eq}}
+{{#if_eq language "csharp"}}
+- .NET >= 9.0 SDK
+{{/if_eq}}
+{{#if hasDocker}}
+- Docker & Docker Compose
+{{/if}}
+{{#if dbDockerImage}}
+- {{databaseDisplayName}} (or use Docker)
+{{/if}}
+
+### Setup
+
+```bash
+# Clone and enter directory
+cd {{projectName}}
+
+# Install dependencies
+{{installCommand}}
+
+# Copy environment variables
+cp .env.example .env
+# Edit .env with your database credentials
+
+{{#if hasDocker}}
+# Start services with Docker
+docker compose up -d
+{{/if}}
+
+# Run development server
+{{runCommand}} dev
+```
+
+The server will start at `http://localhost:{{defaultPort}}`.
+
+### Available Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Health check |
+| GET | `/api/v1/samples` | List samples |
+| GET | `/api/v1/samples/:id` | Get sample by ID |
+| POST | `/api/v1/samples` | Create sample |
+| PUT | `/api/v1/samples/:id` | Update sample |
+| DELETE | `/api/v1/samples/:id` | Delete sample |
+{{#if hasSwagger}}
+
+### API Documentation
+
+Swagger UI is available at `http://localhost:{{defaultPort}}/api-docs`.
+{{/if}}
+
+## Project Structure
+
+```
+{{projectName}}/
+{{#if_eq language "javascript-typescript"}}
+{{#if_eq framework "nestjs"}}
+├── src/
+│   ├── main.ts           # NestJS bootstrap
+│   ├── app.module.ts     # Root module
+│   ├── config/           # Configuration
+│   ├── common/           # Shared guards, pipes, filters
+│   ├── sample/           # Sample module (controller, service, DTOs)
+│   └── generated/        # Prisma generated client (if applicable)
+├── test/                 # Test files
+{{else}}
+├── src/
+│   ├── index.ts          # Server entry point
+│   ├── app.ts            # Express app setup
+│   ├── routes/           # Route handlers
+│   ├── middleware/        # Custom middleware
+│   ├── config/           # Configuration
+│   ├── models/           # Data models
+│   ├── services/         # Business logic
+│   └── utils/            # Utilities
+├── tests/                # Test files
+{{/if_eq}}
+{{/if_eq}}
+{{#if_eq language "python-fastapi"}}
+├── app/
+│   ├── main.py           # FastAPI app entry point
+│   ├── routers/          # API route handlers
+│   ├── models/           # Database models
+│   ├── schemas/          # Pydantic schemas
+│   ├── config/           # Configuration
+│   └── utils/            # Utilities
+├── tests/                # Test files
+{{/if_eq}}
+{{#if_eq language "go"}}
+├── main.go               # Entry point
+├── config/               # Configuration
+├── handlers/             # HTTP handlers
+├── models/               # Data models
+├── middleware/            # Custom middleware
+├── routes/               # Route registration
+└── tests/                # Test files
+{{/if_eq}}
+{{#if hasDocker}}
+├── Dockerfile
+├── docker-compose.yml
+{{/if}}
+├── .env.example
+{{#if generateTSD}}
+├── docs/
+│   └── TECHNICAL_STANDARDS.md
+{{/if}}
+└── README.md
+```
+
+## Scripts
+
+{{#if_eq language "javascript-typescript"}}
+| Command | Description |
+|---------|-------------|
+| `{{runCommand}} dev` | Start development server with hot reload |
+| `{{runCommand}} build` | Build for production |
+| `{{runCommand}} start` | Start production server |
+{{#if hasTesting}}
+| `{{runCommand}} test` | Run tests |
+{{/if}}
+{{#if hasLinting}}
+| `{{runCommand}} lint` | Run linter |
+{{/if}}
+{{/if_eq}}
+{{#if_eq language "python-fastapi"}}
+| Command | Description |
+|---------|-------------|
+| `uvicorn app.main:app --reload` | Start development server |
+{{#if hasTesting}}
+| `pytest` | Run tests |
+{{/if}}
+{{#if hasLinting}}
+| `ruff check .` | Run linter |
+| `ruff format .` | Format code |
+{{/if}}
+{{/if_eq}}
+{{#if_eq language "go"}}
+| Command | Description |
+|---------|-------------|
+| `go run .` | Start development server |
+| `go build -o server .` | Build binary |
+{{#if hasTesting}}
+| `go test ./...` | Run tests |
+{{/if}}
+{{/if_eq}}
+
+## License
+
+MIT

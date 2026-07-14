@@ -1,0 +1,132 @@
+import { Module } from "@nestjs/common";
+{{#if useTypeOrm}}
+import { TypeOrmModule } from "@nestjs/typeorm";
+import { ConfigService } from "@nestjs/config";
+{{/if}}
+{{#if useMongoose}}
+import { MongooseModule } from "@nestjs/mongoose";
+import { ConfigService } from "@nestjs/config";
+{{/if}}
+{{#if usePrisma}}
+import { PrismaModule } from "./prisma/prisma.module";
+{{/if}}
+import { APP_FILTER{{#if hasJwt}}, APP_GUARD{{/if}} } from "@nestjs/core";
+import { AppController } from "./app.controller";
+import { HttpExceptionFilter } from "./common/filters";
+import { AppConfigModule } from "./config";
+{{#if hasLogging}}
+import { AppLoggerModule } from "./logger";
+{{/if}}
+{{#if hasHealthCheck}}
+import { HealthModule } from "./health";
+{{/if}}
+{{#if hasJwt}}
+import { AuthModule, JwtAuthGuard } from "./auth";
+{{/if}}
+import { SampleModule } from "./sample/sample.module";
+
+@Module({
+  imports: [
+    // ── Configuration ───────────────────────────────────────
+    AppConfigModule,
+
+{{#if hasLogging}}
+    // ── Logging (Pino) ──────────────────────────────────────
+    AppLoggerModule,
+{{/if}}
+
+{{#if useTypeOrm}}
+{{#if_eq database "postgresql"}}
+    // ── Database (PostgreSQL via TypeORM) ────────────────────
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: "postgres" as const,
+        url: config.get<string>("DATABASE_URL"),
+        autoLoadEntities: true,
+        synchronize: config.get<string>("NODE_ENV") !== "production",
+        logging: config.get<string>("NODE_ENV") === "development",
+      }),
+    }),
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+    // ── Database (MySQL via TypeORM) ────────────────────────
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: "mysql" as const,
+        url: config.get<string>("DATABASE_URL"),
+        autoLoadEntities: true,
+        synchronize: config.get<string>("NODE_ENV") !== "production",
+        logging: config.get<string>("NODE_ENV") === "development",
+      }),
+    }),
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+    // ── Database (MariaDB via TypeORM) ──────────────────────
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: "mariadb" as const,
+        url: config.get<string>("DATABASE_URL"),
+        autoLoadEntities: true,
+        synchronize: config.get<string>("NODE_ENV") !== "production",
+        logging: config.get<string>("NODE_ENV") === "development",
+      }),
+    }),
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+    // ── Database (SQLite via TypeORM) ───────────────────────
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: "better-sqlite3" as const,
+        database: config.get<string>("DATABASE_URL", "./{{projectNameSnake}}.db"),
+        autoLoadEntities: true,
+        synchronize: config.get<string>("NODE_ENV") !== "production",
+        logging: config.get<string>("NODE_ENV") === "development",
+      }),
+    }),
+{{/if_eq}}
+{{/if}}
+
+{{#if useMongoose}}
+{{#if_eq database "mongodb"}}
+    // ── Database (MongoDB via Mongoose) ─────────────────────
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>("DATABASE_URL"),
+        autoIndex: true,
+      }),
+    }),
+{{/if_eq}}
+{{/if}}
+
+{{#if usePrisma}}
+    // ── Database (Prisma) ───────────────────────────────────
+    PrismaModule,
+{{/if}}
+
+{{#if hasHealthCheck}}
+    // ── Health Checks ───────────────────────────────────────
+    HealthModule,
+{{/if}}
+
+{{#if hasJwt}}
+    // ── Authentication (JWT) ──────────────────────────────────
+    AuthModule,
+{{/if}}
+
+    // ── Feature Modules ─────────────────────────────────────
+    SampleModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
+{{#if hasJwt}}
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+{{/if}}
+  ],
+})
+export class AppModule {}

@@ -1,0 +1,177 @@
+{{#if_eq language "javascript-typescript"}}
+# ── Node.js ───────────────────────────────────
+FROM node:22-alpine AS base
+{{#if_eq packageManager "pnpm"}}
+RUN corepack enable pnpm
+{{/if_eq}}
+
+# 1. Install dependencies
+FROM base AS deps
+WORKDIR /app
+{{#if_eq packageManager "pnpm"}}
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+{{else}}
+{{#if_eq packageManager "yarn"}}
+COPY package.json yarn.lock ./
+RUN yarn install --frozen-lockfile
+{{else}}
+COPY package*.json ./
+RUN npm ci
+{{/if_eq}}
+{{/if_eq}}
+
+# 2. Build source code
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+{{#if usePrisma}}
+RUN {{runCommand}} prisma:generate
+{{/if}}
+RUN {{runCommand}} build
+
+# 3. Production image
+FROM base AS runner
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/dist ./dist
+
+ENV NODE_ENV=production
+EXPOSE {{defaultPort}}
+{{#if_eq packageManager "pnpm"}}
+CMD ["pnpm", "start:prod"]
+{{else}}
+{{#if_eq packageManager "yarn"}}
+CMD ["yarn", "start:prod"]
+{{else}}
+CMD ["npm", "run", "start:prod"]
+{{/if_eq}}
+{{/if_eq}}
+{{/if_eq}}
+
+{{#if_eq language "python-fastapi"}}
+# ── Python (FastAPI) ──────────────────────────
+FROM python:3.12-slim AS base
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+# Install dependencies
+{{#if_eq packageManager "poetry"}}
+RUN pip install poetry
+COPY pyproject.toml poetry.lock* ./
+RUN poetry config virtualenvs.create false && poetry install --no-dev --no-interaction
+{{else}}
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+{{/if_eq}}
+
+# Copy application
+COPY . .
+
+EXPOSE {{defaultPort}}
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "{{defaultPort}}"]
+{{/if_eq}}
+
+{{#if_eq language "python-django"}}
+# ── Python (Django) ───────────────────────────
+FROM python:3.12-slim AS base
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+{{#if_eq packageManager "poetry"}}
+RUN pip install poetry
+COPY pyproject.toml poetry.lock* ./
+RUN poetry config virtualenvs.create false && poetry install --no-dev --no-interaction
+{{else}}
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+{{/if_eq}}
+
+COPY . .
+RUN python manage.py collectstatic --noinput
+
+EXPOSE {{defaultPort}}
+CMD ["gunicorn", "{{projectNameSnake}}.wsgi:application", "--bind", "0.0.0.0:{{defaultPort}}"]
+{{/if_eq}}
+
+{{#if_eq language "go"}}
+# ── Go ────────────────────────────────────────
+FROM golang:1.23-alpine AS builder
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o server .
+
+# Production
+FROM alpine:3.20
+RUN apk --no-cache add ca-certificates
+WORKDIR /app
+COPY --from=builder /app/server .
+
+EXPOSE {{defaultPort}}
+CMD ["./server"]
+{{/if_eq}}
+
+{{#if_eq language "java"}}
+# ── Java (Spring Boot) ────────────────────────
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /app
+COPY . .
+{{#if_eq packageManager "maven"}}
+RUN ./mvnw package -DskipTests
+{{else}}
+RUN ./gradlew bootJar
+{{/if_eq}}
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+{{#if_eq packageManager "maven"}}
+COPY --from=builder /app/target/*.jar app.jar
+{{else}}
+COPY --from=builder /app/build/libs/*.jar app.jar
+{{/if_eq}}
+
+EXPOSE {{defaultPort}}
+CMD ["java", "-jar", "app.jar"]
+{{/if_eq}}
+
+{{#if_eq language "rust"}}
+# ── Rust ──────────────────────────────────────
+FROM rust:1.83-alpine AS builder
+RUN apk add --no-cache musl-dev
+WORKDIR /app
+COPY . .
+RUN cargo build --release
+
+FROM alpine:3.20
+RUN apk --no-cache add ca-certificates
+WORKDIR /app
+COPY --from=builder /app/target/release/{{projectNameSnake}} .
+
+EXPOSE {{defaultPort}}
+CMD ["./{{projectNameSnake}}"]
+{{/if_eq}}
+
+{{#if_eq language "kotlin"}}
+# ── Kotlin (Ktor) ─────────────────────────────
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /app
+COPY . .
+RUN ./gradlew buildFatJar
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+COPY --from=builder /app/build/libs/*-all.jar app.jar
+
+EXPOSE {{defaultPort}}
+CMD ["java", "-jar", "app.jar"]
+{{/if_eq}}

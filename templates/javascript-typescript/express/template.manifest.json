@@ -1,0 +1,26 @@
+{
+  "framework": "express",
+  "language": "javascript-typescript",
+  "files": [
+    { "template": "package.json.hbs", "output": "package.json" },
+    { "template": "tsconfig.json.hbs", "output": "tsconfig.json" },
+    { "template": "src/index.ts.hbs", "output": "src/index.ts" },
+    { "template": "src/app.ts.hbs", "output": "src/app.ts" },
+    { "template": "src/routes/health.route.ts.hbs", "output": "src/routes/health.route.ts" },
+    { "template": "src/routes/sample.route.ts.hbs", "output": "src/routes/sample.route.ts" },
+    { "template": "src/middleware/error.middleware.ts.hbs", "output": "src/middleware/error.middleware.ts" },
+    { "template": "src/config/database.ts.hbs", "output": "src/config/database.ts" },
+    { "template": "src/config/env.ts.hbs", "output": "src/config/env.ts" },
+    { "template": ".gitignore.hbs", "output": ".gitignore" }
+  ],
+  "sharedFiles": [
+    { "template": "_shared/quality/vscode-settings.json.hbs", "output": ".vscode/settings.json", "condition": "hasLinting" },
+    { "template": "_shared/quality/biome.json.hbs", "output": "biome.json", "condition": "hasLinting" },
+    { "template": "_shared/docker/Dockerfile.hbs", "output": "Dockerfile", "condition": "hasDocker" },
+    { "template": "_shared/docker/docker-compose.yml.hbs", "output": "docker-compose.yml", "condition": "hasDocker" },
+    { "template": "_shared/README.md.hbs", "output": "README.md" },
+    { "template": "_shared/.env.example.hbs", "output": ".env.example" },
+    { "template": "_shared/tsd/TECHNICAL_STANDARDS.md.hbs", "output": "docs/TECHNICAL_STANDARDS.md", "condition": "generateTSD" }
+  ],
+  "directories": ["src/routes", "src/middleware", "src/config", "src/models", "src/services", "src/utils", "tests"]
+}

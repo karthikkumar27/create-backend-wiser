@@ -1,0 +1,298 @@
+"""Sample resource CRUD endpoints."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+{{#if hasLogging}}
+from loguru import logger
+{{/if}}
+
+{{#if_eq databaseType "sql"}}
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config.database import get_db
+from app.models.sample import Sample
+from app.schemas.sample import SampleCreate, SampleUpdate, SampleResponse
+
+router = APIRouter()
+
+
+@router.get("/", response_model=list[SampleResponse])
+async def list_samples(
+    skip: int = 0,
+    limit: int = 100,
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve a list of samples."""
+    result = await db.execute(
+        select(Sample).offset(skip).limit(limit)
+    )
+    samples = result.scalars().all()
+    return samples
+
+
+@router.get("/{sample_id}", response_model=SampleResponse)
+async def get_sample(
+    sample_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve a single sample by ID."""
+    result = await db.execute(
+        select(Sample).where(Sample.id == sample_id)
+    )
+    sample = result.scalar_one_or_none()
+    if not sample:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    return sample
+
+
+@router.post("/", response_model=SampleResponse, status_code=status.HTTP_201_CREATED)
+async def create_sample(
+    payload: SampleCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a new sample."""
+{{#if hasLogging}}
+    logger.info("Creating sample: {}", payload.name)
+{{/if}}
+    sample = Sample(**payload.model_dump())
+    db.add(sample)
+    await db.flush()
+    await db.refresh(sample)
+    return sample
+
+
+@router.put("/{sample_id}", response_model=SampleResponse)
+async def update_sample(
+    sample_id: int,
+    payload: SampleUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update an existing sample."""
+    result = await db.execute(
+        select(Sample).where(Sample.id == sample_id)
+    )
+    sample = result.scalar_one_or_none()
+    if not sample:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(sample, field, value)
+    await db.flush()
+    await db.refresh(sample)
+    return sample
+
+
+@router.delete("/{sample_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_sample(
+    sample_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a sample."""
+    result = await db.execute(
+        select(Sample).where(Sample.id == sample_id)
+    )
+    sample = result.scalar_one_or_none()
+    if not sample:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    await db.delete(sample)
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+from bson import ObjectId
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from app.config.database import get_db
+from app.schemas.sample import SampleCreate, SampleUpdate, SampleResponse
+
+router = APIRouter()
+
+
+def _to_response(doc: dict) -> dict:
+    """Convert MongoDB document to response format."""
+    doc["id"] = str(doc.pop("_id"))
+    return doc
+
+
+@router.get("/", response_model=list[SampleResponse])
+async def list_samples(
+    skip: int = 0,
+    limit: int = 100,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Retrieve a list of samples."""
+    cursor = db.samples.find().skip(skip).limit(limit)
+    samples = [_to_response(doc) async for doc in cursor]
+    return samples
+
+
+@router.get("/{sample_id}", response_model=SampleResponse)
+async def get_sample(
+    sample_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Retrieve a single sample by ID."""
+    doc = await db.samples.find_one({"_id": ObjectId(sample_id)})
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    return _to_response(doc)
+
+
+@router.post("/", response_model=SampleResponse, status_code=status.HTTP_201_CREATED)
+async def create_sample(
+    payload: SampleCreate,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Create a new sample."""
+{{#if hasLogging}}
+    logger.info("Creating sample: {}", payload.name)
+{{/if}}
+    result = await db.samples.insert_one(payload.model_dump())
+    doc = await db.samples.find_one({"_id": result.inserted_id})
+    return _to_response(doc)
+
+
+@router.put("/{sample_id}", response_model=SampleResponse)
+async def update_sample(
+    sample_id: str,
+    payload: SampleUpdate,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Update an existing sample."""
+    update_data = payload.model_dump(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No fields to update",
+        )
+    result = await db.samples.update_one(
+        {"_id": ObjectId(sample_id)},
+        {"$set": update_data},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    doc = await db.samples.find_one({"_id": ObjectId(sample_id)})
+    return _to_response(doc)
+
+
+@router.delete("/{sample_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_sample(
+    sample_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Delete a sample."""
+    result = await db.samples.delete_one({"_id": ObjectId(sample_id)})
+    if result.deleted_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+{{/if_eq}}
+{{#if_eq database "redis"}}
+import json
+import uuid
+
+import redis.asyncio as aioredis
+
+from app.config.database import get_db
+from app.schemas.sample import SampleCreate, SampleUpdate, SampleResponse
+
+router = APIRouter()
+
+SAMPLE_PREFIX = "sample:"
+
+
+@router.get("/", response_model=list[SampleResponse])
+async def list_samples(
+    skip: int = 0,
+    limit: int = 100,
+    db: aioredis.Redis = Depends(get_db),
+):
+    """Retrieve a list of samples."""
+    keys = await db.keys(f"{SAMPLE_PREFIX}*")
+    samples = []
+    for key in keys[skip : skip + limit]:
+        data = await db.get(key)
+        if data:
+            samples.append(json.loads(data))
+    return samples
+
+
+@router.get("/{sample_id}", response_model=SampleResponse)
+async def get_sample(
+    sample_id: str,
+    db: aioredis.Redis = Depends(get_db),
+):
+    """Retrieve a single sample by ID."""
+    data = await db.get(f"{SAMPLE_PREFIX}{sample_id}")
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    return json.loads(data)
+
+
+@router.post("/", response_model=SampleResponse, status_code=status.HTTP_201_CREATED)
+async def create_sample(
+    payload: SampleCreate,
+    db: aioredis.Redis = Depends(get_db),
+):
+    """Create a new sample."""
+{{#if hasLogging}}
+    logger.info("Creating sample: {}", payload.name)
+{{/if}}
+    sample_id = str(uuid.uuid4())
+    sample_data = {"id": sample_id, **payload.model_dump()}
+    await db.set(f"{SAMPLE_PREFIX}{sample_id}", json.dumps(sample_data))
+    return sample_data
+
+
+@router.put("/{sample_id}", response_model=SampleResponse)
+async def update_sample(
+    sample_id: str,
+    payload: SampleUpdate,
+    db: aioredis.Redis = Depends(get_db),
+):
+    """Update an existing sample."""
+    data = await db.get(f"{SAMPLE_PREFIX}{sample_id}")
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+    existing = json.loads(data)
+    update_data = payload.model_dump(exclude_unset=True)
+    existing.update(update_data)
+    await db.set(f"{SAMPLE_PREFIX}{sample_id}", json.dumps(existing))
+    return existing
+
+
+@router.delete("/{sample_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_sample(
+    sample_id: str,
+    db: aioredis.Redis = Depends(get_db),
+):
+    """Delete a sample."""
+    deleted = await db.delete(f"{SAMPLE_PREFIX}{sample_id}")
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sample with id {sample_id} not found",
+        )
+{{/if_eq}}
+{{/if_eq}}

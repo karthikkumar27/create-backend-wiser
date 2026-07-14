@@ -1,0 +1,27 @@
+import type { Params } from "nestjs-pino";
+import type { TypedConfigService } from "../config/typed-config.service";
+
+export function createPinoHttpConfig(config: TypedConfigService): Params {
+  return {
+    pinoHttp: {
+      level: config.logLevel,
+      redact: ["req.headers.authorization"],
+      autoLogging: {
+        ignore: (req) =>
+          (req as { originalUrl?: string }).originalUrl === "/health",
+      },
+      ...(config.isDeployed
+        ? {}
+        : {
+            transport: {
+              target: "pino-pretty",
+              options: {
+                colorize: true,
+                singleLine: true,
+                ignore: "pid,hostname",
+              },
+            },
+          }),
+    },
+  };
+}

@@ -1,0 +1,14 @@
+import { Module } from "@nestjs/common";
+import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
+import { TypedConfigService } from "../config";
+import { createPinoHttpConfig } from "./pino-http.config";
+
+@Module({
+  imports: [
+    PinoLoggerModule.forRootAsync({
+      inject: [TypedConfigService],
+      useFactory: createPinoHttpConfig,
+    }),
+  ],
+})
+export class AppLoggerModule {}

@@ -1,0 +1,121 @@
+import { applyDecorators, Type } from "@nestjs/common";
+import { ApiExtraModels, ApiResponse, getSchemaPath } from "@nestjs/swagger";
+import { ResponseMetaDto, ErrorResponseDto, PaginationMetaDto } from "../dto";
+
+interface ApiWrappedResponseOptions {
+  status?: number;
+  description?: string;
+  type: Type<unknown> | [Type<unknown>];
+}
+
+/**
+ * Wraps `@ApiResponse` to match the `TransformInterceptor` envelope:
+ *
+ * ```json
+ * {
+ *   "data": <T>,
+ *   "meta": { "timestamp": "...", "path": "..." }
+ * }
+ * ```
+ */
+export const ApiWrappedResponse = ({
+  status = 200,
+  description,
+  type,
+}: ApiWrappedResponseOptions) => {
+  const isArray = Array.isArray(type);
+  const model = isArray ? type[0] : type;
+
+  const dataSchema = isArray
+    ? { type: "array", items: { $ref: getSchemaPath(model) } }
+    : { $ref: getSchemaPath(model) };
+
+  return applyDecorators(
+    ApiExtraModels(ResponseMetaDto, model),
+    ApiResponse({
+      status,
+      description,
+      schema: {
+        properties: {
+          data: dataSchema,
+          meta: { $ref: getSchemaPath(ResponseMetaDto) },
+        },
+        required: ["data", "meta"],
+      },
+    }),
+  );
+};
+
+interface ApiPaginatedResponseOptions {
+  status?: number;
+  description?: string;
+  type: Type<unknown>;
+}
+
+/**
+ * Wraps `@ApiResponse` to match the `TransformInterceptor` paginated envelope:
+ *
+ * ```json
+ * {
+ *   "data": [<T>, ...],
+ *   "meta": {
+ *     "timestamp": "...",
+ *     "path": "...",
+ *     "pagination": { "page": 1, "limit": 20, "total": 100, ... }
+ *   }
+ * }
+ * ```
+ */
+export const ApiWrappedPaginatedResponse = ({
+  status = 200,
+  description,
+  type,
+}: ApiPaginatedResponseOptions) => {
+  return applyDecorators(
+    ApiExtraModels(ResponseMetaDto, PaginationMetaDto, type),
+    ApiResponse({
+      status,
+      description,
+      schema: {
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: getSchemaPath(type) },
+          },
+          meta: {
+            type: "object",
+            properties: {
+              timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
+              path: { type: "string", example: "/api/v1/samples" },
+              pagination: { $ref: getSchemaPath(PaginationMetaDto) },
+            },
+            required: ["timestamp", "path", "pagination"],
+          },
+        },
+        required: ["data", "meta"],
+      },
+    }),
+  );
+};
+
+interface ApiErrorResponseOptions {
+  status: number;
+  description?: string;
+}
+
+/**
+ * Wraps `@ApiResponse` to match the `HttpExceptionFilter` shape.
+ */
+export const ApiErrorResponse = ({
+  status,
+  description,
+}: ApiErrorResponseOptions) => {
+  return applyDecorators(
+    ApiExtraModels(ErrorResponseDto),
+    ApiResponse({
+      status,
+      description,
+      type: ErrorResponseDto,
+    }),
+  );
+};

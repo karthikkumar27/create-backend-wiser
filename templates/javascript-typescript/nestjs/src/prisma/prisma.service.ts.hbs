@@ -1,0 +1,61 @@
+import { Injectable } from "@nestjs/common";
+{{#if_eq database "postgresql"}}
+import { PrismaPg } from "@prisma/adapter-pg";
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+{{/if_eq}}
+{{#if_eq database "sql-server"}}
+import { PrismaMssql } from "@prisma/adapter-mssql";
+{{/if_eq}}
+import { TypedConfigService } from "../config";
+import { PrismaClient } from "../generated/prisma/client";
+
+@Injectable()
+export class PrismaService extends PrismaClient {
+  constructor(private readonly configService: TypedConfigService) {
+{{#if_eq database "postgresql"}}
+    const adapter = new PrismaPg({
+      connectionString: configService.databaseUrl,
+    });
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+    const adapter = new PrismaMariaDb({
+      connectionString: configService.databaseUrl,
+    });
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+    const adapter = new PrismaMariaDb({
+      connectionString: configService.databaseUrl,
+    });
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+    const adapter = new PrismaBetterSqlite3({
+      connectionString: configService.databaseUrl,
+    });
+{{/if_eq}}
+{{#if_eq database "sql-server"}}
+    const adapter = new PrismaMssql({
+      connectionString: configService.databaseUrl,
+    });
+{{/if_eq}}
+    super({ adapter });
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (!this.configService.databaseUrl) {
+      throw new Error("DATABASE_URL is required");
+    }
+    await this.$connect();
+  }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
+}

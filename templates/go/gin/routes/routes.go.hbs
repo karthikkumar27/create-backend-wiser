@@ -1,0 +1,79 @@
+package routes
+
+import (
+	"github.com/gin-gonic/gin"
+{{#if hasSwagger}}
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+{{/if}}
+{{#if hasLogging}}
+	"go.uber.org/zap"
+{{/if}}
+
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/config"
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/handlers"
+	"github.com/{{projectNameKebab}}/{{projectNameKebab}}/middleware"
+)
+
+// SetupRouter configures and returns the Gin engine with all routes.
+{{#if hasLogging}}
+func SetupRouter(cfg *config.Config, db config.DB, logger *zap.SugaredLogger) *gin.Engine {
+{{else}}
+func SetupRouter(cfg *config.Config, db config.DB) *gin.Engine {
+{{/if}}
+	// Set Gin mode based on environment
+	if cfg.Environment == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	router := gin.New()
+
+	// ── Global Middleware ────────────────────────────────
+	router.Use(gin.Recovery())
+	router.Use(middleware.ErrorHandler())
+{{#if hasLogging}}
+	router.Use(middleware.RequestLogger(logger))
+{{else}}
+	router.Use(gin.Logger())
+{{/if}}
+
+{{#if hasSwagger}}
+	// ── Swagger ─────────────────────────────────────────
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+{{/if}}
+
+	// ── Health Check ────────────────────────────────────
+	router.GET("/health", handlers.HealthCheck)
+
+	// ── API v1 Routes ───────────────────────────────────
+	v1 := router.Group("/api/v1")
+	{
+		sampleHandler := &handlers.SampleHandler{
+{{#if_eq databaseType "sql"}}
+			DB: db,
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+			Collection: db.Collection("samples"),
+{{/if_eq}}
+{{#if_eq database "redis"}}
+			Redis: db,
+{{/if_eq}}
+{{/if_eq}}
+{{#if hasLogging}}
+			Logger: logger,
+{{/if}}
+		}
+
+		samples := v1.Group("/samples")
+		{
+			samples.GET("", sampleHandler.ListSamples)
+			samples.GET("/:id", sampleHandler.GetSample)
+			samples.POST("", sampleHandler.CreateSample)
+			samples.PUT("/:id", sampleHandler.UpdateSample)
+			samples.DELETE("/:id", sampleHandler.DeleteSample)
+		}
+	}
+
+	return router
+}

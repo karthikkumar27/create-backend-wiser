@@ -1,0 +1,4 @@
+export * from "./pagination.dto";
+{{#if (or hasSwagger hasScalar)}}
+export { ResponseMetaDto, ErrorResponseDto } from "./response.dto";
+{{/if}}

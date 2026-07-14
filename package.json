@@ -1,0 +1,53 @@
+{
+  "name": "create-backend-wiser",
+  "version": "1.0.0",
+  "description": "CLI tool to scaffold production-ready backend projects across 10 ecosystems",
+  "type": "module",
+  "bin": {
+    "create-backend-wiser": "./dist/bin/create-backend-wiser.js"
+  },
+  "files": [
+    "dist/",
+    "templates/"
+  ],
+  "scripts": {
+    "dev": "tsx bin/create-backend-wiser.ts",
+    "build": "tsup",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src/ --ext .ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "cli",
+    "scaffold",
+    "backend",
+    "boilerplate",
+    "express",
+    "fastapi",
+    "gin",
+    "nestjs",
+    "project-generator"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^8.2.1",
+    "chalk": "^5.6.2",
+    "commander": "^14.0.3",
+    "fs-extra": "^11.3.3",
+    "handlebars": "^4.7.8",
+    "ora": "^9.3.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^25.2.3",
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

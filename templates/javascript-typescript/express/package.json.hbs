@@ -1,0 +1,114 @@
+{
+  "name": "{{projectNameKebab}}",
+  "version": "1.0.0",
+  "description": "{{projectName}} — Express API server",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+{{#if hasTesting}}
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
+{{/if}}
+{{#if hasLinting}}
+    "lint": "biome check .",
+    "format": "biome check --write .",
+{{/if}}
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "dotenv": "^16.4.0",
+    "cors": "^2.8.5",
+    "helmet": "^8.0.0",
+    "zod": "^3.24.0",
+{{#if hasSwagger}}
+    "swagger-ui-express": "^5.0.1",
+    "swagger-jsdoc": "^6.2.8",
+{{/if}}
+{{#if hasJwt}}
+    "jsonwebtoken": "^9.0.2",
+    "bcryptjs": "^3.0.0",
+{{/if}}
+{{#if hasLogging}}
+    "morgan": "^1.10.0",
+    "winston": "^3.17.0",
+{{/if}}
+{{#if hasKafka}}
+    "kafkajs": "^2.2.4",
+{{/if}}
+{{#if hasRabbitmq}}
+    "amqplib": "^0.10.4",
+{{/if}}
+{{#if_eq database "postgresql"}}
+    "@prisma/client": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+    "@prisma/client": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+    "@prisma/client": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+    "@prisma/client": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "mongodb"}}
+    "mongoose": "^8.9.0",
+{{/if_eq}}
+{{#if_eq database "redis"}}
+    "ioredis": "^5.4.1",
+{{/if_eq}}
+{{#if_eq database "dynamodb"}}
+    "@aws-sdk/client-dynamodb": "^3.500.0",
+    "@aws-sdk/lib-dynamodb": "^3.500.0",
+{{/if_eq}}
+    "http-status-codes": "^2.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0",
+    "@types/express": "^5.0.0",
+    "@types/cors": "^2.8.17",
+{{#if hasSwagger}}
+    "@types/swagger-ui-express": "^4.1.7",
+    "@types/swagger-jsdoc": "^6.0.4",
+{{/if}}
+{{#if hasJwt}}
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/bcryptjs": "^2.4.6",
+{{/if}}
+{{#if hasLogging}}
+    "@types/morgan": "^1.9.9",
+{{/if}}
+{{#if hasRabbitmq}}
+    "@types/amqplib": "^0.10.5",
+{{/if}}
+{{#if hasTesting}}
+    "vitest": "^3.0.0",
+    "supertest": "^7.0.0",
+    "@types/supertest": "^6.0.2",
+{{/if}}
+{{#if hasLinting}}
+    "@biomejs/biome": "^2.4.4",
+{{/if}}
+{{#if_eq database "postgresql"}}
+    "prisma": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+    "prisma": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+    "prisma": "^6.3.0",
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+    "prisma": "^6.3.0",
+{{/if_eq}}
+    "@types/helmet": "^0.0.48"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

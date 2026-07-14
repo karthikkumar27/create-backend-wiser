@@ -1,0 +1,71 @@
+import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Environment, type EnvironmentVariables } from "./environment";
+
+@Injectable()
+export class TypedConfigService {
+  constructor(
+    private readonly configService: ConfigService<EnvironmentVariables, true>,
+  ) {}
+
+  get nodeEnv(): Environment {
+    return this.configService.get("NODE_ENV", { infer: true });
+  }
+
+  get port(): number {
+    return this.configService.get("PORT", { infer: true });
+  }
+
+  get databaseUrl(): string {
+    return this.configService.get("DATABASE_URL", { infer: true });
+  }
+
+  get isDevelopment(): boolean {
+    return this.nodeEnv === Environment.Development;
+  }
+
+  get isStaging(): boolean {
+    return this.nodeEnv === Environment.Staging;
+  }
+
+  get isProduction(): boolean {
+    return this.nodeEnv === Environment.Production;
+  }
+
+  get isTest(): boolean {
+    return this.nodeEnv === Environment.Test;
+  }
+
+  get isDeployed(): boolean {
+    return this.isProduction || this.isStaging;
+  }
+
+{{#if hasLogging}}
+  get logLevel(): string {
+    const explicit = this.configService.get("LOG_LEVEL", { infer: true });
+    if (explicit) return explicit;
+    if (this.isDevelopment) return "debug";
+    if (this.isTest) return "warn";
+    return "info";
+  }
+
+{{/if}}
+{{#if hasCors}}
+  get corsOrigins(): string[] | "*" {
+    const raw = this.configService.get("CORS_ORIGINS", { infer: true });
+    if (!raw || raw === "*") return "*";
+    return raw.split(",").map((origin: string) => origin.trim());
+  }
+
+{{/if}}
+{{#if hasJwt}}
+  get jwtSecret(): string {
+    return this.configService.get("JWT_SECRET", { infer: true });
+  }
+
+  get jwtExpiresIn(): string {
+    return this.configService.get("JWT_EXPIRES_IN", { infer: true }) ?? "1d";
+  }
+
+{{/if}}
+}

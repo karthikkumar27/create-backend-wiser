@@ -1,0 +1,46 @@
+"""Pydantic schemas for the Sample resource."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field, ConfigDict
+
+
+class SampleBase(BaseModel):
+    """Shared fields for Sample schemas."""
+
+    name: str = Field(..., min_length=1, max_length=255, examples=["My Sample"])
+    description: str | None = Field(None, max_length=2000, examples=["A sample description"])
+    is_active: bool = Field(True)
+
+
+class SampleCreate(SampleBase):
+    """Schema for creating a new sample."""
+
+    pass
+
+
+class SampleUpdate(BaseModel):
+    """Schema for updating an existing sample — all fields optional."""
+
+    name: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = Field(None, max_length=2000)
+    is_active: bool | None = None
+
+
+class SampleResponse(SampleBase):
+    """Schema returned to the client."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+{{#if_eq databaseType "sql"}}
+    id: int
+    created_at: datetime
+    updated_at: datetime
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+    id: str
+{{#if_eq database "mongodb"}}
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+{{/if_eq}}
+{{/if_eq}}

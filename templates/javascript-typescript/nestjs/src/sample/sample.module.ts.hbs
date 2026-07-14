@@ -1,0 +1,32 @@
+import { Module } from "@nestjs/common";
+{{#if useTypeOrm}}
+import { TypeOrmModule } from "@nestjs/typeorm";
+import { SampleEntity } from "./sample.entity";
+{{/if}}
+{{#if useMongoose}}
+import { MongooseModule } from "@nestjs/mongoose";
+import { Sample, SampleSchema } from "./sample.schema";
+{{/if}}
+{{#if usePrisma}}
+import { PrismaModule } from "../prisma/prisma.module";
+{{/if}}
+import { SampleController } from "./sample.controller";
+import { SampleService } from "./sample.service";
+
+@Module({
+  imports: [
+{{#if useTypeOrm}}
+    TypeOrmModule.forFeature([SampleEntity]),
+{{/if}}
+{{#if useMongoose}}
+    MongooseModule.forFeature([{ name: Sample.name, schema: SampleSchema }]),
+{{/if}}
+{{#if usePrisma}}
+    PrismaModule,
+{{/if}}
+  ],
+  controllers: [SampleController],
+  providers: [SampleService],
+  exports: [SampleService],
+})
+export class SampleModule {}

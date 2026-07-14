@@ -1,0 +1,121 @@
+"""Database connection and session management."""
+
+{{#if_eq databaseType "sql"}}
+from collections.abc import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.orm import DeclarativeBase
+
+from app.config.settings import settings
+
+# ── Async Engine ─────────────────────────────────────────
+
+{{#if_eq database "postgresql"}}
+# Convert postgresql:// to postgresql+asyncpg:// for async driver
+_db_url = settings.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+# Convert mysql:// to mysql+aiomysql:// for async driver
+_db_url = settings.DATABASE_URL.replace("mysql://", "mysql+aiomysql://")
+{{/if_eq}}
+
+engine = create_async_engine(
+    _db_url,
+    echo=settings.DB_ECHO,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+)
+
+async_session = async_sessionmaker(
+    engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
+
+
+class Base(DeclarativeBase):
+    """SQLAlchemy declarative base for all models."""
+
+    pass
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Dependency that provides an async database session."""
+    async with async_session() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+
+from app.config.settings import settings
+
+# ── MongoDB Client ───────────────────────────────────────
+
+client: AsyncIOMotorClient | None = None
+database: AsyncIOMotorDatabase | None = None
+
+
+async def connect_db() -> None:
+    """Establish MongoDB connection."""
+    global client, database
+    client = AsyncIOMotorClient(settings.MONGODB_URL)
+    database = client[settings.MONGODB_DB_NAME]
+
+
+async def close_db() -> None:
+    """Close MongoDB connection."""
+    global client
+    if client:
+        client.close()
+
+
+def get_db() -> AsyncIOMotorDatabase:
+    """Dependency that provides the MongoDB database instance."""
+    if database is None:
+        raise RuntimeError("Database not initialized. Call connect_db() first.")
+    return database
+{{/if_eq}}
+{{#if_eq database "redis"}}
+import redis.asyncio as aioredis
+
+from app.config.settings import settings
+
+# ── Redis Client ─────────────────────────────────────────
+
+redis_client: aioredis.Redis | None = None
+
+
+async def connect_db() -> None:
+    """Establish Redis connection."""
+    global redis_client
+    redis_client = aioredis.from_url(
+        settings.REDIS_URL,
+        decode_responses=True,
+    )
+
+
+async def close_db() -> None:
+    """Close Redis connection."""
+    global redis_client
+    if redis_client:
+        await redis_client.close()
+
+
+def get_db() -> aioredis.Redis:
+    """Dependency that provides the Redis client."""
+    if redis_client is None:
+        raise RuntimeError("Redis not initialized. Call connect_db() first.")
+    return redis_client
+{{/if_eq}}
+{{/if_eq}}

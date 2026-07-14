@@ -1,0 +1,265 @@
+{{#if_eq database "postgresql"}}
+import { PrismaClient } from "@prisma/client";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+const prisma = new PrismaClient({
+{{#if hasLogging}}
+  log: [
+    { emit: "event", level: "query" },
+    { emit: "event", level: "error" },
+    { emit: "event", level: "warn" },
+  ],
+{{/if}}
+});
+
+{{#if hasLogging}}
+prisma.$on("query" as never, (e: unknown) => {
+  logger.debug("Prisma query:", e);
+});
+
+prisma.$on("error" as never, (e: unknown) => {
+  logger.error("Prisma error:", e);
+});
+{{/if}}
+
+export async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+{{#if hasLogging}}
+  logger.info("PostgreSQL connected via Prisma");
+{{else}}
+  console.log("PostgreSQL connected via Prisma");
+{{/if}}
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
+}
+
+export { prisma };
+{{/if_eq}}
+{{#if_eq database "mysql"}}
+import { PrismaClient } from "@prisma/client";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+const prisma = new PrismaClient({
+{{#if hasLogging}}
+  log: [
+    { emit: "event", level: "query" },
+    { emit: "event", level: "error" },
+    { emit: "event", level: "warn" },
+  ],
+{{/if}}
+});
+
+export async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+{{#if hasLogging}}
+  logger.info("MySQL connected via Prisma");
+{{else}}
+  console.log("MySQL connected via Prisma");
+{{/if}}
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
+}
+
+export { prisma };
+{{/if_eq}}
+{{#if_eq database "mariadb"}}
+import { PrismaClient } from "@prisma/client";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+const prisma = new PrismaClient({
+{{#if hasLogging}}
+  log: [
+    { emit: "event", level: "query" },
+    { emit: "event", level: "error" },
+    { emit: "event", level: "warn" },
+  ],
+{{/if}}
+});
+
+export async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+{{#if hasLogging}}
+  logger.info("MariaDB connected via Prisma");
+{{else}}
+  console.log("MariaDB connected via Prisma");
+{{/if}}
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
+}
+
+export { prisma };
+{{/if_eq}}
+{{#if_eq database "sqlite"}}
+import { PrismaClient } from "@prisma/client";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+const prisma = new PrismaClient({
+{{#if hasLogging}}
+  log: [
+    { emit: "event", level: "query" },
+    { emit: "event", level: "error" },
+    { emit: "event", level: "warn" },
+  ],
+{{/if}}
+});
+
+export async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+{{#if hasLogging}}
+  logger.info("SQLite connected via Prisma");
+{{else}}
+  console.log("SQLite connected via Prisma");
+{{/if}}
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await prisma.$disconnect();
+}
+
+export { prisma };
+{{/if_eq}}
+{{#if_eq database "mongodb"}}
+import mongoose from "mongoose";
+import { env } from "./env.js";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+export async function connectDatabase(): Promise<void> {
+  try {
+    mongoose.set("strictQuery", false);
+
+    await mongoose.connect(env.DATABASE_URL, {
+      autoIndex: true,
+    });
+
+{{#if hasLogging}}
+    logger.info("MongoDB connected via Mongoose");
+{{else}}
+    console.log("MongoDB connected via Mongoose");
+{{/if}}
+
+    mongoose.connection.on("error", (error) => {
+{{#if hasLogging}}
+      logger.error("MongoDB connection error:", error);
+{{else}}
+      console.error("MongoDB connection error:", error);
+{{/if}}
+    });
+
+    mongoose.connection.on("disconnected", () => {
+{{#if hasLogging}}
+      logger.warn("MongoDB disconnected");
+{{else}}
+      console.warn("MongoDB disconnected");
+{{/if}}
+    });
+  } catch (error) {
+{{#if hasLogging}}
+    logger.error("Failed to connect to MongoDB:", error);
+{{else}}
+    console.error("Failed to connect to MongoDB:", error);
+{{/if}}
+    throw error;
+  }
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await mongoose.disconnect();
+}
+
+export { mongoose };
+{{/if_eq}}
+{{#if_eq database "redis"}}
+import Redis from "ioredis";
+import { env } from "./env.js";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+let redis: Redis;
+
+export async function connectDatabase(): Promise<void> {
+  redis = new Redis(env.DATABASE_URL, {
+    maxRetriesPerRequest: 3,
+    retryStrategy(times) {
+      const delay = Math.min(times * 50, 2000);
+      return delay;
+    },
+  });
+
+  redis.on("connect", () => {
+{{#if hasLogging}}
+    logger.info("Redis connected");
+{{else}}
+    console.log("Redis connected");
+{{/if}}
+  });
+
+  redis.on("error", (error) => {
+{{#if hasLogging}}
+    logger.error("Redis connection error:", error);
+{{else}}
+    console.error("Redis connection error:", error);
+{{/if}}
+  });
+
+  // Test connection
+  await redis.ping();
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  await redis.quit();
+}
+
+export { redis };
+{{/if_eq}}
+{{#if_eq database "dynamodb"}}
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { env } from "./env.js";
+{{#if hasLogging}}
+import { logger } from "../utils/logger.js";
+{{/if}}
+
+const client = new DynamoDBClient({
+  region: env.AWS_REGION || "us-east-1",
+  ...(env.NODE_ENV === "development" && {
+    endpoint: env.DATABASE_URL,
+    credentials: {
+      accessKeyId: "local",
+      secretAccessKey: "local",
+    },
+  }),
+});
+
+const dynamodb = DynamoDBDocumentClient.from(client);
+
+export async function connectDatabase(): Promise<void> {
+{{#if hasLogging}}
+  logger.info("DynamoDB client initialized");
+{{else}}
+  console.log("DynamoDB client initialized");
+{{/if}}
+}
+
+export async function disconnectDatabase(): Promise<void> {
+  client.destroy();
+}
+
+export { dynamodb, client };
+{{/if_eq}}

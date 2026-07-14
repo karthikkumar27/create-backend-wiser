@@ -1,0 +1,20 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "{{#if_eq database "postgresql"}}postgresql{{/if_eq}}{{#if_eq database "mysql"}}mysql{{/if_eq}}{{#if_eq database "sqlite"}}sqlite{{/if_eq}}{{#if_eq database "mariadb"}}mysql{{/if_eq}}{{#if_eq database "sql-server"}}sqlserver{{/if_eq}}"
+}
+
+model Sample {
+  id          String   @id @default({{#if_eq database "mongodb"}}auto(){{else}}uuid(){{/if_eq}})
+  name        String
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

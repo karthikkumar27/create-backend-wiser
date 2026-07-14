@@ -1,0 +1,57 @@
+"""Application settings loaded from environment variables."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application configuration via environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+    )
+
+    # ── Application ──────────────────────────────────────
+    APP_NAME: str = "{{projectName}}"
+    DEBUG: bool = False
+    PORT: int = {{defaultPort}}
+    ENVIRONMENT: str = "development"
+
+    # ── CORS ─────────────────────────────────────────────
+    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+
+    # ── Database ─────────────────────────────────────────
+{{#if_eq databaseType "sql"}}
+    DATABASE_URL: str = "{{dbConnectionString}}"
+    DB_ECHO: bool = False
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+    MONGODB_URL: str = "{{dbConnectionString}}"
+    MONGODB_DB_NAME: str = "{{projectNameSnake}}"
+{{/if_eq}}
+{{#if_eq database "redis"}}
+    REDIS_URL: str = "{{dbConnectionString}}"
+{{/if_eq}}
+{{/if_eq}}
+
+{{#if hasJwt}}
+    # ── Authentication ───────────────────────────────────
+    SECRET_KEY: str = "change-me-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+{{/if}}
+
+{{#if hasKafka}}
+    # ── Kafka ────────────────────────────────────────────
+    KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
+{{/if}}
+
+{{#if hasRabbitmq}}
+    # ── RabbitMQ ─────────────────────────────────────────
+    RABBITMQ_URL: str = "amqp://guest:guest@localhost:5672/"
+{{/if}}
+
+
+settings = Settings()

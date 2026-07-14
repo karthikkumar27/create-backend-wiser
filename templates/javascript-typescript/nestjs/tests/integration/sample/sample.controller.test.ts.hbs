@@ -1,0 +1,220 @@
+/// <reference types="vitest/globals" />
+import { Test, TestingModule } from "@nestjs/testing";
+import {
+  type INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { ClassSerializerInterceptor } from "@nestjs/common";
+import request from "supertest";
+import { AppModule } from "../../../src/app.module";
+import { TransformInterceptor } from "../../../src/common/interceptors";
+{{#if hasJwt}}
+import { generateTestToken } from "../../helpers/auth.helper";
+{{/if}}
+
+describe("SampleController (e2e)", () => {
+  let app: INestApplication;
+{{#if hasJwt}}
+  let authToken: string;
+{{/if}}
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+
+    const reflector = app.get(Reflector);
+    app.useGlobalInterceptors(
+      new ClassSerializerInterceptor(reflector),
+      new TransformInterceptor(reflector),
+    );
+
+    app.enableVersioning({
+      type: VersioningType.URI,
+      defaultVersion: "1",
+    });
+
+    app.setGlobalPrefix("api", {
+      exclude: ["health"],
+    });
+
+    await app.init();
+
+{{#if hasJwt}}
+    authToken = generateTestToken();
+{{/if}}
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  describe("POST /api/v1/samples", () => {
+{{#if hasJwt}}
+    it("should return 401 without auth token", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/samples")
+        .send({ name: "Unauthorized Sample" })
+        .expect(401);
+    });
+
+    it("should return 401 with invalid token", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/samples")
+        .set("Authorization", "Bearer invalid-token")
+        .send({ name: "Invalid Token Sample" })
+        .expect(401);
+    });
+
+{{/if}}
+    it("should create a sample", async () => {
+      const response = await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "Integration Test Sample" })
+        .expect(201);
+
+      expect(response.body.data).toMatchObject({
+        id: expect.any(String),
+        name: "Integration Test Sample",
+      });
+    });
+
+    it("should return 400 with empty body", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({})
+        .expect(400);
+    });
+
+    it("should return 400 with unknown properties", async () => {
+      await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "Test", unknown: "field" })
+        .expect(400);
+    });
+  });
+
+  describe("GET /api/v1/samples", () => {
+    it("should return paginated list{{#if hasJwt}} without auth (public){{/if}}", async () => {
+      const response = await request(app.getHttpServer())
+        .get("/api/v1/samples")
+        .expect(200);
+
+      expect(response.body.data).toBeInstanceOf(Array);
+      expect(response.body.meta.pagination).toMatchObject({
+        page: expect.any(Number),
+        limit: expect.any(Number),
+        total: expect.any(Number),
+      });
+    });
+  });
+
+  describe("GET /api/v1/samples/:id", () => {
+    it("should work{{#if hasJwt}} without auth (public){{/if}}", async () => {
+      const createResponse = await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "Public Get Test" })
+        .expect(201);
+
+      const id = createResponse.body.data.id;
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/samples/${id}`)
+        .expect(200);
+
+      expect(response.body.data).toMatchObject({
+        id,
+        name: "Public Get Test",
+      });
+    });
+  });
+
+  describe("PUT /api/v1/samples/:id", () => {
+{{#if hasJwt}}
+    it("should return 401 without auth token", async () => {
+      await request(app.getHttpServer())
+        .put("/api/v1/samples/some-id")
+        .send({ name: "Updated" })
+        .expect(401);
+    });
+
+{{/if}}
+    it("should update a sample{{#if hasJwt}} with auth{{/if}}", async () => {
+      const createResponse = await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "Before Update" })
+        .expect(201);
+
+      const id = createResponse.body.data.id;
+
+      const response = await request(app.getHttpServer())
+        .put(`/api/v1/samples/${id}`)
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "After Update" })
+        .expect(200);
+
+      expect(response.body.data).toMatchObject({
+        id,
+        name: "After Update",
+      });
+    });
+  });
+
+  describe("DELETE /api/v1/samples/:id", () => {
+{{#if hasJwt}}
+    it("should return 401 without auth token", async () => {
+      await request(app.getHttpServer())
+        .delete("/api/v1/samples/some-id")
+        .expect(401);
+    });
+
+{{/if}}
+    it("should delete a sample{{#if hasJwt}} with auth{{/if}}", async () => {
+      const createResponse = await request(app.getHttpServer())
+        .post("/api/v1/samples")
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .send({ name: "To Be Deleted" })
+        .expect(201);
+
+      const id = createResponse.body.data.id;
+
+      await request(app.getHttpServer())
+        .delete(`/api/v1/samples/${id}`)
+{{#if hasJwt}}
+        .set("Authorization", `Bearer ${authToken}`)
+{{/if}}
+        .expect(200);
+    });
+  });
+});

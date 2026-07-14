@@ -1,0 +1,19 @@
+import jwt from "jsonwebtoken";
+
+export const TEST_JWT_SECRET = "test-jwt-secret-for-integration-tests";
+
+interface TestTokenPayload {
+  sub?: string;
+  email?: string;
+}
+
+export const generateTestToken = (payload?: TestTokenPayload): string => {
+  const defaultPayload = {
+    sub: "test-user-id",
+    email: "test@test.com",
+  };
+
+  return jwt.sign({ ...defaultPayload, ...payload }, TEST_JWT_SECRET, {
+    expiresIn: "1h",
+  });
+};

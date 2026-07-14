@@ -1,0 +1,95 @@
+"""{{projectName}} — FastAPI application entry point."""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+{{#if hasLogging}}
+from loguru import logger
+{{/if}}
+
+from app.config.settings import settings
+{{#if_eq databaseType "sql"}}
+from app.config.database import engine, Base
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+from app.config.database import connect_db, close_db
+{{/if_eq}}
+{{/if_eq}}
+from app.routers import health, sample
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage application startup and shutdown events."""
+{{#if hasLogging}}
+    logger.info("Starting {{projectName}}...")
+{{/if}}
+{{#if_eq databaseType "sql"}}
+    # Create database tables (use Alembic migrations in production)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+    await connect_db()
+{{/if_eq}}
+{{/if_eq}}
+    yield
+{{#if_eq databaseType "sql"}}
+    await engine.dispose()
+{{/if_eq}}
+{{#if_eq databaseType "nosql"}}
+{{#if_eq database "mongodb"}}
+    await close_db()
+{{/if_eq}}
+{{/if_eq}}
+{{#if hasLogging}}
+    logger.info("Shutting down {{projectName}}...")
+{{/if}}
+
+
+app = FastAPI(
+    title="{{projectName}}",
+    version="0.1.0",
+    description="{{projectName}} API built with FastAPI",
+{{#if hasSwagger}}
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+{{else}}
+    docs_url=None,
+    redoc_url=None,
+{{/if}}
+    lifespan=lifespan,
+)
+
+# ── Middleware ────────────────────────────────────────────
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# ── Routers ──────────────────────────────────────────────
+
+app.include_router(health.router, tags=["Health"])
+app.include_router(sample.router, prefix="/api/v1/samples", tags=["Samples"])
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=settings.PORT,
+        reload=settings.DEBUG,
+    )

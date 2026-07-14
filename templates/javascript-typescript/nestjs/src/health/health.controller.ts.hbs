@@ -1,0 +1,75 @@
+import { Controller, Get, VERSION_NEUTRAL } from "@nestjs/common";
+import {
+  HealthCheck,
+  HealthCheckService,
+{{#if usePrisma}}
+  PrismaHealthIndicator,
+{{/if}}
+{{#if useTypeOrm}}
+  TypeOrmHealthIndicator,
+{{/if}}
+{{#if useMongoose}}
+  MongooseHealthIndicator,
+{{/if}}
+  MemoryHealthIndicator,
+  DiskHealthIndicator,
+} from "@nestjs/terminus";
+{{#if (or hasSwagger hasScalar)}}
+import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+{{/if}}
+import { SkipTransform } from "../common/interceptors";
+{{#if hasJwt}}
+import { Public } from "../auth";
+{{/if}}
+{{#if usePrisma}}
+import { PrismaService } from "../prisma/prisma.service";
+{{/if}}
+
+{{#if (or hasSwagger hasScalar)}}
+@ApiTags("Health")
+{{/if}}
+@SkipTransform()
+{{#if hasJwt}}
+@Public()
+{{/if}}
+@Controller({ path: "health", version: VERSION_NEUTRAL })
+export class HealthController {
+  constructor(
+    private readonly health: HealthCheckService,
+{{#if usePrisma}}
+    private readonly prisma: PrismaService,
+    private readonly prismaHealth: PrismaHealthIndicator,
+{{/if}}
+{{#if useTypeOrm}}
+    private readonly db: TypeOrmHealthIndicator,
+{{/if}}
+{{#if useMongoose}}
+    private readonly mongoose: MongooseHealthIndicator,
+{{/if}}
+    private readonly memory: MemoryHealthIndicator,
+    private readonly disk: DiskHealthIndicator,
+  ) {}
+
+  @Get()
+  @HealthCheck()
+{{#if (or hasSwagger hasScalar)}}
+  @ApiOperation({ summary: "Health check" })
+  @ApiResponse({ status: 200, description: "Service is healthy" })
+  @ApiResponse({ status: 503, description: "Service is unhealthy" })
+{{/if}}
+  check() {
+    return this.health.check([
+{{#if usePrisma}}
+      () => this.prismaHealth.pingCheck("database", this.prisma),
+{{/if}}
+{{#if useTypeOrm}}
+      () => this.db.pingCheck("database"),
+{{/if}}
+{{#if useMongoose}}
+      () => this.mongoose.pingCheck("database"),
+{{/if}}
+      () => this.memory.checkHeap("memory_heap", 200 * 1024 * 1024),
+      () => this.disk.checkStorage("disk", { thresholdPercent: 0.9, path: "/" }),
+    ]);
+  }
+}

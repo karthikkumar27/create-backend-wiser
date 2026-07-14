@@ -1,0 +1,241 @@
+import { Router, type Request, type Response, type NextFunction } from "express";
+import { StatusCodes } from "http-status-codes";
+
+const sampleRouter = Router();
+
+// In-memory store (replace with database service in production)
+interface Sample {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+let samples: Sample[] = [];
+let nextId = 1;
+
+/**
+{{#if hasSwagger}}
+ * @openapi
+ * /api/samples:
+ *   get:
+ *     summary: Get all samples
+ *     tags:
+ *       - Samples
+ *     responses:
+ *       200:
+ *         description: List of samples
+{{/if}}
+ */
+sampleRouter.get("/", (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: samples,
+    count: samples.length,
+  });
+});
+
+/**
+{{#if hasSwagger}}
+ * @openapi
+ * /api/samples/{id}:
+ *   get:
+ *     summary: Get a sample by ID
+ *     tags:
+ *       - Samples
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Sample found
+ *       404:
+ *         description: Sample not found
+{{/if}}
+ */
+sampleRouter.get("/:id", (req: Request, res: Response) => {
+  const sample = samples.find((s) => s.id === req.params.id);
+
+  if (!sample) {
+    res.status(StatusCodes.NOT_FOUND).json({
+      success: false,
+      message: `Sample with id '${req.params.id}' not found`,
+    });
+    return;
+  }
+
+  res.json({
+    success: true,
+    data: sample,
+  });
+});
+
+/**
+{{#if hasSwagger}}
+ * @openapi
+ * /api/samples:
+ *   post:
+ *     summary: Create a new sample
+ *     tags:
+ *       - Samples
+{{#if hasJwt}}
+ *     security:
+ *       - bearerAuth: []
+{{/if}}
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               name:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Sample created
+{{/if}}
+ */
+sampleRouter.post("/", (req: Request, res: Response) => {
+  const { name, description } = req.body;
+
+  if (!name) {
+    res.status(StatusCodes.BAD_REQUEST).json({
+      success: false,
+      message: "Name is required",
+    });
+    return;
+  }
+
+  const sample: Sample = {
+    id: String(nextId++),
+    name,
+    description: description || "",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  samples.push(sample);
+
+  res.status(StatusCodes.CREATED).json({
+    success: true,
+    data: sample,
+  });
+});
+
+/**
+{{#if hasSwagger}}
+ * @openapi
+ * /api/samples/{id}:
+ *   put:
+ *     summary: Update a sample
+ *     tags:
+ *       - Samples
+{{#if hasJwt}}
+ *     security:
+ *       - bearerAuth: []
+{{/if}}
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Sample updated
+ *       404:
+ *         description: Sample not found
+{{/if}}
+ */
+sampleRouter.put("/:id", (req: Request, res: Response) => {
+  const index = samples.findIndex((s) => s.id === req.params.id);
+
+  if (index === -1) {
+    res.status(StatusCodes.NOT_FOUND).json({
+      success: false,
+      message: `Sample with id '${req.params.id}' not found`,
+    });
+    return;
+  }
+
+  const { name, description } = req.body;
+
+  samples[index] = {
+    ...samples[index],
+    ...(name !== undefined && { name }),
+    ...(description !== undefined && { description }),
+    updatedAt: new Date(),
+  };
+
+  res.json({
+    success: true,
+    data: samples[index],
+  });
+});
+
+/**
+{{#if hasSwagger}}
+ * @openapi
+ * /api/samples/{id}:
+ *   delete:
+ *     summary: Delete a sample
+ *     tags:
+ *       - Samples
+{{#if hasJwt}}
+ *     security:
+ *       - bearerAuth: []
+{{/if}}
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Sample deleted
+ *       404:
+ *         description: Sample not found
+{{/if}}
+ */
+sampleRouter.delete("/:id", (req: Request, res: Response) => {
+  const index = samples.findIndex((s) => s.id === req.params.id);
+
+  if (index === -1) {
+    res.status(StatusCodes.NOT_FOUND).json({
+      success: false,
+      message: `Sample with id '${req.params.id}' not found`,
+    });
+    return;
+  }
+
+  const deleted = samples.splice(index, 1)[0];
+
+  res.json({
+    success: true,
+    data: deleted,
+    message: "Sample deleted successfully",
+  });
+});
+
+export { sampleRouter };

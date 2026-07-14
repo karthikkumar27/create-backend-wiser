@@ -1,0 +1,47 @@
+import { app } from "./app.js";
+import { env } from "./config/env.js";
+import { connectDatabase } from "./config/database.js";
+{{#if hasLogging}}
+import { logger } from "./utils/logger.js";
+{{/if}}
+
+const PORT = env.PORT;
+
+async function bootstrap(): Promise<void> {
+  try {
+    // Connect to database
+    await connectDatabase();
+{{#if hasLogging}}
+    logger.info("Database connected successfully");
+{{else}}
+    console.log("Database connected successfully");
+{{/if}}
+
+    // Start server
+    app.listen(PORT, () => {
+{{#if hasLogging}}
+      logger.info(`Server is running on http://localhost:${PORT}`);
+      logger.info(`Environment: ${env.NODE_ENV}`);
+{{else}}
+      console.log(`Server is running on http://localhost:${PORT}`);
+      console.log(`Environment: ${env.NODE_ENV}`);
+{{/if}}
+{{#if hasSwagger}}
+{{#if hasLogging}}
+      logger.info(`Swagger docs available at http://localhost:${PORT}/api-docs`);
+{{else}}
+      console.log(`Swagger docs available at http://localhost:${PORT}/api-docs`);
+{{/if}}
+{{/if}}
+    });
+  } catch (error) {
+{{#if hasLogging}}
+    logger.error("Failed to start server:", error);
+{{else}}
+    console.error("Failed to start server:", error);
+{{/if}}
+    process.exit(1);
+  }
+}
+
+bootstrap();
